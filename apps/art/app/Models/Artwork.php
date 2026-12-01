@@ -83,6 +83,8 @@ class Artwork extends Model implements HasMedia
                 'gte' => $this->creation_date_start?->format('Y-m-d'),
                 'lte' => $this->creation_date_end?->format('Y-m-d'),
             ]),
+            'creation_date_start' => ($this->creation_date_start ?? $this->creation_date_end)?->format('Y-m-d'),
+            'creation_date_end' => ($this->creation_date_end ?? $this->creation_date_start)?->format('Y-m-d'),
             'author' => [
                 'person_id' => $this->authors->pluck('person_id')->filter()->values()->all(),
                 'label' => $this->authors->whereNull('person_id')->pluck('label')->filter()->values()->all(),

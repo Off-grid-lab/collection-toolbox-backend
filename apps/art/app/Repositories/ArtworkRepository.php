@@ -52,7 +52,7 @@ class ArtworkRepository
         }
 
         foreach ($sorts as $field => $dir) {
-            $query->orderBy($this->resolveSortField($field, $locale), $dir);
+            $query->orderBy($this->resolveSortField($field, $locale, $dir), $dir);
         }
 
         $query->query(function ($eloquentQuery) {
@@ -210,13 +210,13 @@ class ArtworkRepository
         ];
     }
 
-    protected function resolveSortField(string $field, string $locale): string
+    protected function resolveSortField(string $field, string $locale, string $dir = 'asc'): string
     {
-        if ($field === 'title') {
-            return "title.{$locale}.keyword";
-        }
-
-        return $field;
+        return match ($field) {
+            'title' => "title.{$locale}.keyword",
+            'creation_date' => $dir === 'desc' ? 'creation_date_end' : 'creation_date_start',
+            default => $field,
+        };
     }
 
     /**

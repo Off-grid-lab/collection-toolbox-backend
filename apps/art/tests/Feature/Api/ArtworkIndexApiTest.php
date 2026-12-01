@@ -217,3 +217,52 @@ it('can filter artworks by creation date range', function () {
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.id', (string) $midArtwork->id);
 });
+
+it('lists collection artworks from the search index with the requested sorting', function () {
+    $collection = Collection::factory()->create();
+    $alpha = Artwork::factory()->create(['title' => ['en' => 'Alpha']]);
+    $beta = Artwork::factory()->create(['title' => ['en' => 'Beta']]);
+    Artwork::factory()->create(['title' => ['en' => 'Outside collection']]);
+    $collection->artworks()->attach([$alpha->id, $beta->id]);
+    $alpha->searchable();
+    $beta->searchable();
+    app(ArtworkRepository::class)->refreshIndex();
+
+    getJson(route('collections.artworks', ['collection' => $collection, 'sort' => 'title', 'per_page' => 1]))
+        ->assertSuccessful()
+        ->assertJsonPath('meta.total', 2)
+        ->assertJsonPath('data.0.id', (string) $alpha->id);
+    getJson(route('collections.artworks', ['collection' => $collection, 'sort' => '-title', 'per_page' => 1]))
+        ->assertSuccessful()
+        ->assertJsonPath('data.0.id', (string) $beta->id);
+});
+
+it('can sort artworks by creation_date ascending and descending', function () {
+    $early = Artwork::factory()->create([
+        'creation_date' => FuzzyDate::single('1920-05-01', DatePrecision::Year),
+    ]);
+    $late = Artwork::factory()->create([
+        'creation_date' => FuzzyDate::range('1950-01-01', DatePrecision::Year, '1980-12-31', DatePrecision::Year),
+    ]);
+    $undated = Artwork::factory()->create([
+        'creation_date' => null,
+    ]);
+
+    app(ArtworkRepository::class)->refreshIndex();
+
+    getJson(route('artworks.index', ['sort' => 'creation_date']))
+        ->assertOk()
+        ->assertJsonPath('data.0.id', (string) $early->id)
+        ->assertJsonPath('data.1.id', (string) $late->id)
+        ->assertJsonPath('data.2.id', (string) $undated->id);
+
+    getJson(route('artworks.index', ['sort' => '-creation_date']))
+        ->assertOk()
+        ->assertJsonPath('data.0.id', (string) $late->id)
+        ->assertJsonPath('data.1.id', (string) $early->id)
+        ->assertJsonPath('data.2.id', (string) $undated->id);
+
+    getJson(route('artworks.index', ['sort' => 'invalid']))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('sort');
+});

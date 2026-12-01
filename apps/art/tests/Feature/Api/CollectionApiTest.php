@@ -104,13 +104,15 @@ it('shows a collection and paginates its indexed artworks', function () {
     expect($calls)->toBe(3);
 });
 
-it('includes preview artworks in collections and artwork authors and media', function () {
+it('includes collection images and artwork authors and media', function () {
     Storage::fake('local');
     $collection = Collection::factory()->create();
     $artwork = Artwork::factory()->create();
     $collection->artworks()->attach($artwork);
     ArtworkAuthor::factory()->create(['artwork_id' => $artwork->id, 'label' => 'Artist']);
     $artwork->addMedia(UploadedFile::fake()->image('artwork.jpg'))->toMediaCollection('images', 'local');
+    $artwork->addMedia(UploadedFile::fake()->image('artwork-second.jpg'))->toMediaCollection('images', 'local');
+    $artwork->addMedia(UploadedFile::fake()->create('document.pdf'))->toMediaCollection('documents', 'local');
     $repository = Mockery::mock(ArtworkRepository::class);
     $repository->shouldReceive('paginate')
         ->withArgs(fn ($filters, $sorts, $locale, $perPage) => $filters === ['collection.id' => [$collection->id]]
@@ -120,28 +122,28 @@ it('includes preview artworks in collections and artwork authors and media', fun
         ->andReturn(new LengthAwarePaginator(collect([$artwork->load('authors.person', 'media')]), 1, 15));
     app()->instance(ArtworkRepository::class, $repository);
 
-    getJson(route('collections.index', ['include' => 'previewArtworks,previewArtworks.media']))
+    getJson(route('collections.index'))
         ->assertSuccessful()
-        ->assertJsonCount(1, 'data.0.relationships.previewArtworks.data')
-        ->assertJsonPath('data.0.relationships.previewArtworks.data.0.id', (string) $artwork->id)
-        ->assertJsonPath('included.0.type', 'artworks')
-        ->assertJsonPath('included.0.id', (string) $artwork->id)
-        ->assertJsonPath('included.1.type', 'media')
-        ->assertJsonPath('included.1.attributes.file_name', 'artwork.jpg');
+        ->assertJsonCount(1, 'data.0.attributes.images')
+        ->assertJsonPath('data.0.attributes.images.0.file_name', 'artwork.jpg');
     getJson(route('collections.artworks', ['collection' => $collection, 'include' => 'authors.person,media']))
         ->assertSuccessful()
         ->assertJsonPath('included.0.attributes.label', 'Artist')
         ->assertJsonPath('included.1.attributes.file_name', 'artwork.jpg');
 });
 
-it('limits preview artworks to 8 for featured and 1 for non-featured collections in collection order', function () {
+it('limits collection images to the first image of 8 artworks for featured and 1 artwork for non-featured in collection order', function () {
     Storage::fake('local');
     $restCollection = Collection::factory()->create(['title' => ['en' => 'Alpha'], 'is_featured' => false]);
     $featuredCollection = Collection::factory()->featured()->create(['title' => ['en' => 'Zeta']]);
 
     $artworks = Artwork::factory()->count(9)->create()->values();
-    $artworks->each(function (Artwork $artwork, int $index) {
-        $artwork->addMedia(UploadedFile::fake()->image("image-{$index}.jpg"))->toMediaCollection('images', 'local');
+    $firstImages = $artworks->map(function (Artwork $artwork, int $index) {
+        $artwork->addMedia(UploadedFile::fake()->create("doc-{$index}.pdf"))->toMediaCollection('documents', 'local');
+        $first = $artwork->addMedia(UploadedFile::fake()->image("image-{$index}-first.jpg"))->toMediaCollection('images', 'local');
+        $artwork->addMedia(UploadedFile::fake()->image("image-{$index}-second.jpg"))->toMediaCollection('images', 'local');
+
+        return $first;
     });
     $withoutImage = Artwork::factory()->create();
 
@@ -154,15 +156,17 @@ it('limits preview artworks to 8 for featured and 1 for non-featured collections
     $restCollection->artworks()->attach($artworks[0], ['sort_order' => 2]);
     $restCollection->artworks()->attach($artworks[1], ['sort_order' => 1]);
 
-    $expectedFeaturedIds = $artworks->reverse()->take(8)->pluck('id')->map(\strval(...))->values()->all();
+    $expectedFeaturedFileNames = $firstImages->reverse()->take(8)->pluck('file_name')->values()->all();
 
-    $featuredResponse = getJson(route('collections.featured', ['include' => 'previewArtworks']))->assertSuccessful();
-    $restResponse = getJson(route('collections.index', ['sort' => 'title', 'include' => 'previewArtworks']))->assertSuccessful();
+    $featuredResponse = getJson(route('collections.featured'))->assertSuccessful();
+    $restResponse = getJson(route('collections.index', ['sort' => 'title']))->assertSuccessful();
+    $showResponse = getJson(route('collections.show', $featuredCollection))->assertSuccessful();
 
     expect($featuredResponse->json('data.0.id'))->toBe((string) $featuredCollection->id)
         ->and($restResponse->json('data.0.id'))->toBe((string) $restCollection->id)
-        ->and(collect($featuredResponse->json('data.0.relationships.previewArtworks.data'))->pluck('id')->all())->toBe($expectedFeaturedIds)
-        ->and(collect($restResponse->json('data.0.relationships.previewArtworks.data'))->pluck('id')->all())->toBe([(string) $artworks[1]->id]);
+        ->and(collect($featuredResponse->json('data.0.attributes.images'))->pluck('file_name')->all())->toBe($expectedFeaturedFileNames)
+        ->and(collect($restResponse->json('data.0.attributes.images'))->pluck('file_name')->all())->toBe([$firstImages[1]->file_name])
+        ->and($showResponse->json('data.attributes'))->not->toHaveKey('images');
 });
 
 it('computes collection datespan from min and max artwork creation years', function () {

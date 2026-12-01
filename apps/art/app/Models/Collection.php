@@ -60,14 +60,6 @@ class Collection extends Model implements Stringable
         return $this->belongsTo(CollectionCategory::class, 'collection_category_id');
     }
 
-    public function previewArtworks(): BelongsToMany
-    {
-        return $this->artworks()
-            ->whereHas('media', fn ($query) => $query->where('collection_name', 'images'))
-            ->with(['media' => fn ($query) => $query->where('collection_name', 'images')])
-            ->limit(8);
-    }
-
     public function artworks(): BelongsToMany
     {
         return $this->belongsToMany(Artwork::class, 'artwork_collection')->orderByPivot('sort_order');

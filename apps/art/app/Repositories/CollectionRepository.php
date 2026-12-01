@@ -4,6 +4,7 @@ namespace Metafori\Art\Repositories;
 
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Metafori\Art\Models\Collection;
 
 class CollectionRepository
@@ -26,7 +27,7 @@ class CollectionRepository
             ->withCount('artworks')
             ->with([
                 'category',
-                'previewArtworks' => fn ($query) => $query->limit(8),
+                'artworks' => fn (Relation $query) => $this->previewArtworksQuery($query, 8),
             ])
             ->orderByDesc('published_at')
             ->orderBy('id')
@@ -44,7 +45,7 @@ class CollectionRepository
             ->withCount('artworks')
             ->with([
                 'category',
-                'previewArtworks' => fn ($query) => $query->limit(1),
+                'artworks' => fn (Relation $query) => $this->previewArtworksQuery($query, 1),
             ]);
 
         foreach ($sorts as $field => $dir) {
@@ -56,5 +57,13 @@ class CollectionRepository
         }
 
         return $query->orderBy('id')->paginate($perPage);
+    }
+
+    private function previewArtworksQuery(Relation $query, int $limit): Relation
+    {
+        return $query
+            ->whereHas('media', fn ($query) => $query->where('collection_name', 'images'))
+            ->with(['media' => fn ($query) => $query->where('collection_name', 'images')->orderBy('order_column')->orderBy('id')->limit(1)])
+            ->limit($limit);
     }
 }

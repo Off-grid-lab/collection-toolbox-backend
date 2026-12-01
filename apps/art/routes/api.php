@@ -14,3 +14,6 @@ Route::get('collections/featured', [CollectionController::class, 'featured'])->n
 Route::get('collections/{collection}', [CollectionController::class, 'show'])
     ->whereNumber('collection')
     ->name('collections.show');
+Route::get('collections/{collection}/artworks', [CollectionController::class, 'artworks'])
+    ->whereNumber('collection')
+    ->name('collections.artworks');

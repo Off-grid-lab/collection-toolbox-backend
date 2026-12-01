@@ -2,10 +2,13 @@
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Storage;
 use Metafori\Art\Models\Artwork;
+use Metafori\Art\Models\ArtworkAuthor;
 use Metafori\Art\Models\Collection;
 use Metafori\Art\Models\CollectionCategory;
+use Metafori\Art\Repositories\ArtworkRepository;
 use Metafori\Core\Data\FuzzyDate;
 use Metafori\Core\Enums\DatePrecision;
 
@@ -55,6 +58,80 @@ it('lists all featured collections unpaginated ordered by published_at desc and 
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.id', (string) $other[1]->id)
         ->assertJsonPath('meta.total', 3);
+});
+
+it('shows a collection and paginates its indexed artworks', function () {
+    $collection = Collection::factory()->create(['title' => ['en' => 'Collection'], 'published_at' => '2026-11-17 12:30:00']);
+    $first = Artwork::factory()->create(['title' => ['en' => 'Alpha']]);
+    $second = Artwork::factory()->create(['title' => ['en' => 'Beta']]);
+    $collection->artworks()->attach($first, ['sort_order' => 2]);
+    $collection->artworks()->attach($second, ['sort_order' => 1]);
+    $calls = 0;
+    $repository = Mockery::mock(ArtworkRepository::class);
+    $repository->shouldReceive('paginate')
+        ->withArgs(function ($filters, $sorts, $locale, $perPage) use ($collection) {
+            return $filters === ['collection.id' => [$collection->id]]
+                && \in_array($sorts, [[], ['title' => 'asc'], ['title' => 'desc']], true)
+                && $locale === 'en' && $perPage === 1;
+        })
+        ->andReturnUsing(function ($filters, $sorts) use (&$calls, $first, $second) {
+            $calls++;
+            $artwork = $sorts === ['title' => 'asc'] ? $first : $second;
+
+            return new LengthAwarePaginator(collect([$artwork]), 2, 1);
+        });
+    app()->instance(ArtworkRepository::class, $repository);
+
+    getJson(route('collections.show', $collection))->assertSuccessful()
+        ->assertJsonPath('data.attributes.published_at', '2026-11-17T12:30:00.000000Z')
+        ->assertJsonPath('data.attributes.artworks_count', 2);
+    getJson(route('collections.artworks', ['collection' => $collection, 'per_page' => 1]))
+        ->assertSuccessful()
+        ->assertJsonPath('meta.total', 2)
+        ->assertJsonPath('data.0.id', (string) $second->id);
+    getJson(route('collections.artworks', ['collection' => $collection, 'page' => 0]))
+        ->assertUnprocessable()->assertJsonValidationErrors('page');
+    getJson(route('collections.artworks', ['collection' => $collection, 'per_page' => 101]))
+        ->assertUnprocessable()->assertJsonValidationErrors('per_page');
+    getJson(route('collections.artworks', ['collection' => $collection, 'sort' => 'title', 'per_page' => 1]))
+        ->assertSuccessful()->assertJsonPath('data.0.id', (string) $first->id);
+    getJson(route('collections.artworks', ['collection' => $collection, 'sort' => '-title', 'per_page' => 1]))
+        ->assertSuccessful()->assertJsonPath('data.0.id', (string) $second->id);
+    getJson(route('collections.artworks', ['collection' => $collection, 'sort' => 'invalid']))
+        ->assertUnprocessable()->assertJsonValidationErrors('sort');
+    getJson(route('collections.show', 99999))->assertNotFound();
+    getJson(route('collections.artworks', 99999))->assertNotFound();
+    expect($calls)->toBe(3);
+});
+
+it('includes preview artworks in collections and artwork authors and media', function () {
+    Storage::fake('local');
+    $collection = Collection::factory()->create();
+    $artwork = Artwork::factory()->create();
+    $collection->artworks()->attach($artwork);
+    ArtworkAuthor::factory()->create(['artwork_id' => $artwork->id, 'label' => 'Artist']);
+    $artwork->addMedia(UploadedFile::fake()->image('artwork.jpg'))->toMediaCollection('images', 'local');
+    $repository = Mockery::mock(ArtworkRepository::class);
+    $repository->shouldReceive('paginate')
+        ->withArgs(fn ($filters, $sorts, $locale, $perPage) => $filters === ['collection.id' => [$collection->id]]
+            && $sorts === []
+            && $locale === 'en'
+            && $perPage === 15)
+        ->andReturn(new LengthAwarePaginator(collect([$artwork->load('authors.person', 'media')]), 1, 15));
+    app()->instance(ArtworkRepository::class, $repository);
+
+    getJson(route('collections.index', ['include' => 'previewArtworks,previewArtworks.media']))
+        ->assertSuccessful()
+        ->assertJsonCount(1, 'data.0.relationships.previewArtworks.data')
+        ->assertJsonPath('data.0.relationships.previewArtworks.data.0.id', (string) $artwork->id)
+        ->assertJsonPath('included.0.type', 'artworks')
+        ->assertJsonPath('included.0.id', (string) $artwork->id)
+        ->assertJsonPath('included.1.type', 'media')
+        ->assertJsonPath('included.1.attributes.file_name', 'artwork.jpg');
+    getJson(route('collections.artworks', ['collection' => $collection, 'include' => 'authors.person,media']))
+        ->assertSuccessful()
+        ->assertJsonPath('included.0.attributes.label', 'Artist')
+        ->assertJsonPath('included.1.attributes.file_name', 'artwork.jpg');
 });
 
 it('limits preview artworks to 8 for featured and 1 for non-featured collections in collection order', function () {
@@ -153,7 +230,7 @@ it('includes translated collection category relationship', function () {
         ->assertJsonPath('included.0.attributes.title', 'Exhibitions');
 });
 
-it('excludes unpublished collections from index, featured, and show while indexing all collections on artworks', function () {
+it('excludes unpublished collections from index, show, and artworks while indexing all collections on artworks', function () {
     $published = Collection::factory()->create(['published_at' => now()->subDay()]);
     $draft = Collection::factory()->unpublished()->create();
     $scheduled = Collection::factory()->create(['published_at' => now()->addDay()]);
@@ -172,7 +249,8 @@ it('excludes unpublished collections from index, featured, and show while indexi
 
     getJson(route('collections.show', $draft))->assertNotFound();
     getJson(route('collections.show', $scheduled))->assertNotFound();
-    getJson(route('collections.show', 99999))->assertNotFound();
+    getJson(route('collections.artworks', $draft))->assertNotFound();
+    getJson(route('collections.artworks', $scheduled))->assertNotFound();
 
     expect($artwork->fresh()->toSearchableArray()['collection']['id'])
         ->toEqualCanonicalizing([$published->id, $draft->id, $scheduled->id]);

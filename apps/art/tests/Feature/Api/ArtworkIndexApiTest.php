@@ -217,3 +217,33 @@ it('can filter artworks by creation date range', function () {
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.id', (string) $midArtwork->id);
 });
+
+it('can sort artworks by creation_date ascending and descending', function () {
+    $early = Artwork::factory()->create([
+        'creation_date' => FuzzyDate::single('1920-05-01', DatePrecision::Year),
+    ]);
+    $late = Artwork::factory()->create([
+        'creation_date' => FuzzyDate::range('1950-01-01', DatePrecision::Year, '1980-12-31', DatePrecision::Year),
+    ]);
+    $undated = Artwork::factory()->create([
+        'creation_date' => null,
+    ]);
+
+    app(ArtworkRepository::class)->refreshIndex();
+
+    getJson(route('artworks.index', ['sort' => 'creation_date']))
+        ->assertOk()
+        ->assertJsonPath('data.0.id', (string) $early->id)
+        ->assertJsonPath('data.1.id', (string) $late->id)
+        ->assertJsonPath('data.2.id', (string) $undated->id);
+
+    getJson(route('artworks.index', ['sort' => '-creation_date']))
+        ->assertOk()
+        ->assertJsonPath('data.0.id', (string) $late->id)
+        ->assertJsonPath('data.1.id', (string) $early->id)
+        ->assertJsonPath('data.2.id', (string) $undated->id);
+
+    getJson(route('artworks.index', ['sort' => 'invalid']))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('sort');
+});

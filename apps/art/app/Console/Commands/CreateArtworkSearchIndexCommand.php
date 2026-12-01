@@ -148,6 +148,14 @@ class CreateArtworkSearchIndexCommand extends Command
                             'type' => 'date_range',
                             'format' => 'yyyy-MM-dd',
                         ],
+                        'creation_date_start' => [
+                            'type' => 'date',
+                            'format' => 'yyyy-MM-dd',
+                        ],
+                        'creation_date_end' => [
+                            'type' => 'date',
+                            'format' => 'yyyy-MM-dd',
+                        ],
                         'author' => [
                             'properties' => [
                                 'person_id' => ['type' => 'keyword'],

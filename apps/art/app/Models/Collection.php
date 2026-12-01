@@ -20,6 +20,9 @@ use Stringable;
  * @property int $id
  * @property int|null $collection_category_id
  * @property string|null $title
+ * @property string|null $description
+ * @property string|null $summary
+ * @property string|null $author
  * @property Carbon|null $published_at
  * @property bool $is_featured
  * @property Carbon|null $created_at
@@ -68,6 +71,11 @@ class Collection extends Model implements Stringable
     public function artworks(): BelongsToMany
     {
         return $this->belongsToMany(Artwork::class, 'artwork_collection')->orderByPivot('sort_order');
+    }
+
+    public function isPublished(): bool
+    {
+        return $this->published_at !== null && $this->published_at->lte(now());
     }
 
     public function scopePublished(Builder $query): void

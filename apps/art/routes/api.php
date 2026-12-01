@@ -11,3 +11,6 @@ Route::get('artworks/{artwork}', [ArtworkController::class, 'show'])->name('artw
 
 Route::get('collections', [CollectionController::class, 'index'])->name('collections.index');
 Route::get('collections/featured', [CollectionController::class, 'featured'])->name('collections.featured');
+Route::get('collections/{collection}', [CollectionController::class, 'show'])
+    ->whereNumber('collection')
+    ->name('collections.show');

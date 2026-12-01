@@ -29,4 +29,11 @@ class CollectionController extends Controller
     {
         return CollectionResource::collection($this->repository->featured());
     }
+
+    public function show(int $collection): CollectionResource
+    {
+        return CollectionResource::make(
+            $this->repository->findOrFail($collection),
+        );
+    }
 }

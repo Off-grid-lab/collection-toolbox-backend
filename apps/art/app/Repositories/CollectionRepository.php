@@ -8,6 +8,16 @@ use Metafori\Art\Models\Collection;
 
 class CollectionRepository
 {
+    public function findOrFail(int $id): Collection
+    {
+        return Collection::query()
+            ->published()
+            ->withCount('artworks')
+            ->withDatespan()
+            ->with('category')
+            ->findOrFail($id);
+    }
+
     public function featured(): EloquentCollection
     {
         return Collection::query()

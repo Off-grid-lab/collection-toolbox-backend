@@ -88,7 +88,7 @@ class Artwork extends Model implements HasMedia
                 'label' => $this->authors->whereNull('person_id')->pluck('label')->filter()->values()->all(),
             ],
             'collection' => [
-                'id' => $this->collections->pluck('id')->values()->all(),
+                'id' => $this->collections->pluck('id')->all(),
             ],
         ];
     }
@@ -109,6 +109,15 @@ class Artwork extends Model implements HasMedia
             'acquisition_method' => AcquisitionMethod::class,
             'acquisition_date' => FuzzyDate::class,
             'measurements' => AsCollection::of(Measurement::class),
+        ];
+    }
+
+    public static function relations(): array
+    {
+        return [
+            'authors.person',
+            'collections' => fn ($query) => $query->published()->withCount('artworks'),
+            'media',
         ];
     }
 

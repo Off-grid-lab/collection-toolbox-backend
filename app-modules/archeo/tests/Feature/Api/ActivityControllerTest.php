@@ -83,7 +83,8 @@ it('returns original url when watermarked conversion has not been generated', fu
         ->getJson(url("api/archeo/activities/{$activity->activity_number}"))
         ->assertOk();
 
-    expect($response->json('data.pdfs.0.url'))->not->toBeNull()
+    expect($response->json('data.pdfs.0.is_available'))->toBeTrue()
+        ->and($response->json('data.pdfs.0.url'))->not->toBeNull()
         ->toContain('report.pdf');
 });
 
@@ -105,8 +106,61 @@ it('returns watermarked url in url prop when conversion has been generated', fun
         ->getJson(url("api/archeo/activities/{$activity->activity_number}"))
         ->assertOk();
 
-    expect($response->json('data.pdfs.0.url'))->not->toBeNull()
+    expect($response->json('data.pdfs.0.is_available'))->toBeTrue()
+        ->and($response->json('data.pdfs.0.url'))->not->toBeNull()
         ->toContain('report-watermarked.pdf');
+});
+
+it('returns pdfs without url and with is_available false for guests', function () {
+    $activity = Activity::factory()->create();
+
+    $pdfPath = \tempnam(\sys_get_temp_dir(), 'test_controller_guest_');
+    \file_put_contents($pdfPath, '%PDF-1.4 content');
+
+    $activity->addMedia($pdfPath)
+        ->usingName('Report Title')
+        ->usingFileName('report.pdf')
+        ->toMediaCollection('pdfs', 'public');
+    @\unlink($pdfPath);
+
+    $response = $this->getJson(url("api/archeo/activities/{$activity->activity_number}"))
+        ->assertSuccessful();
+
+    expect($response->json('data.pdfs'))->toHaveCount(1)
+        ->and($response->json('data.pdfs.0'))->toMatchArray([
+            'name' => 'Report Title',
+            'file_name' => 'report.pdf',
+            'is_available' => false,
+        ])
+        ->and($response->json('data.pdfs.0'))->not->toHaveKey('url')
+        ->and($response->json('data.pdfs.0'))->not->toHaveKey('conversions');
+});
+
+it('returns pdfs without url and with is_available false for unauthorized users', function () {
+    $user = User::factory()->create();
+    $activity = Activity::factory()->create();
+
+    $pdfPath = \tempnam(\sys_get_temp_dir(), 'test_controller_unauth_');
+    \file_put_contents($pdfPath, '%PDF-1.4 content');
+
+    $activity->addMedia($pdfPath)
+        ->usingName('Report Title')
+        ->usingFileName('report.pdf')
+        ->toMediaCollection('pdfs', 'public');
+    @\unlink($pdfPath);
+
+    $response = $this->actingAs($user)
+        ->getJson(url("api/archeo/activities/{$activity->activity_number}"))
+        ->assertSuccessful();
+
+    expect($response->json('data.pdfs'))->toHaveCount(1)
+        ->and($response->json('data.pdfs.0'))->toMatchArray([
+            'name' => 'Report Title',
+            'file_name' => 'report.pdf',
+            'is_available' => false,
+        ])
+        ->and($response->json('data.pdfs.0'))->not->toHaveKey('url')
+        ->and($response->json('data.pdfs.0'))->not->toHaveKey('conversions');
 });
 
 it('returns aggregations including jsonb array fields', function () {

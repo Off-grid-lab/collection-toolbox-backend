@@ -5,6 +5,7 @@ namespace Metafori\Archeo\Http\Resources;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Gate;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
  * @property int $id
@@ -65,7 +66,7 @@ class ActivityResource extends JsonResource
      *     site_type_original: string|null,
      *     size_category: string,
      *     galleries: array<int, GalleryResource>,
-     *     pdfs?: array<int, MediaResource>
+     *     pdfs?: array<int, PdfResource>
      * }
      */
     public function toArray(Request $request): array
@@ -97,10 +98,13 @@ class ActivityResource extends JsonResource
             'site_type_original' => $this->site_type_original,
             'size_category' => $this->size_category,
             'galleries' => GalleryResource::collection($this->whenLoaded('galleries')),
-            'pdfs' => $this->whenLoaded('media', fn () => $this->when(
-                Gate::allows('viewDocument', $this->resource),
-                fn () => MediaResource::collection($this->getMedia('pdfs'))
-            )),
+            'pdfs' => $this->whenLoaded('media', function () {
+                $canViewDocument = Gate::allows('viewDocument', $this->resource);
+
+                return $this->getMedia('pdfs')
+                    ->map(fn (Media $media) => new PdfResource($media, $canViewDocument))
+                    ->values();
+            }),
         ];
     }
 }

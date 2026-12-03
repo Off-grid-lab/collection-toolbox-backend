@@ -4,10 +4,8 @@ namespace Metafori\Archeo\Http\Controllers\Api;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Gate;
 use Metafori\Archeo\Http\Controllers\Controller;
 use Metafori\Archeo\Http\Requests\Api\ActivityAggregationsRequest;
 use Metafori\Archeo\Http\Requests\Api\ActivityIndexRequest;
@@ -140,21 +138,17 @@ class ActivityController extends Controller
     /**
      * Display the specified activity by its activity number.
      */
-    public function show(Request $request, string $activityNumber): ActivityResource
+    public function show(string $activityNumber): ActivityResource
     {
         $activity = Activity::query()
             ->where('activity_number', $activityNumber)
-            ->with(['galleries.media'])
+            ->with(['galleries.media', 'media'])
             ->firstOrFail();
 
-        if (Gate::allows('viewDocument', $activity)) {
-            $activity->load('media');
-
-            if (WatermarkImage::isUsable(config('archeo.watermark_image'))) {
-                $activity->getMedia('pdfs')
-                    ->reject(fn ($pdf) => $pdf->hasGeneratedConversion('watermarked'))
-                    ->each(fn ($pdf) => WatermarkPdfJob::dispatch($pdf->id, $request->user()));
-            }
+        if (WatermarkImage::isUsable(config('archeo.watermark_image'))) {
+            $activity->getMedia('pdfs')
+                ->reject(fn ($pdf) => $pdf->hasGeneratedConversion('watermarked'))
+                ->each(fn ($pdf) => WatermarkPdfJob::dispatch($pdf->id));
         }
 
         return new ActivityResource($activity);

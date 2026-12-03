@@ -2,7 +2,6 @@
 
 namespace Metafori\Archeo\Jobs;
 
-use Filament\Notifications\Notification;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -13,7 +12,6 @@ use Illuminate\Support\Facades\Process;
 use Metafori\Archeo\Jobs\Concerns\StreamsDiskFiles;
 use Metafori\Archeo\Support\WatermarkedPdfPath;
 use Metafori\Archeo\Support\WatermarkImage;
-use Metafori\Core\Models\User;
 use RuntimeException;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Throwable;
@@ -35,7 +33,6 @@ class WatermarkPdfJob implements ShouldBeUnique, ShouldQueue
 
     public function __construct(
         public readonly int $mediaId,
-        public readonly ?User $user = null,
     ) {}
 
     public function handle(): void
@@ -113,16 +110,6 @@ class WatermarkPdfJob implements ShouldBeUnique, ShouldQueue
             $generatedConversions['watermarked'] = true;
             $media->generated_conversions = $generatedConversions;
             $media->save();
-
-            if ($this->user) {
-                Notification::make()
-                    ->title(__('archeo::activities.notifications.pdf_watermarked.title'))
-                    ->body(__('archeo::activities.notifications.pdf_watermarked.body', [
-                        'name' => $media->name,
-                    ]))
-                    ->success()
-                    ->sendToDatabase($this->user);
-            }
         } finally {
             @unlink($tempInput);
             @unlink($tempStamp);

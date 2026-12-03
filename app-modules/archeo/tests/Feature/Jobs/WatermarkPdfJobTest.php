@@ -1,15 +1,12 @@
 <?php
 
-use Filament\Notifications\DatabaseNotification;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Config;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Metafori\Archeo\Jobs\WatermarkPdfJob;
 use Metafori\Archeo\Models\Activity;
-use Metafori\Core\Models\User;
 use Spatie\MediaLibrary\Support\PathGenerator\PathGeneratorFactory;
 
 beforeEach(function () {
@@ -97,47 +94,6 @@ it('writes the watermarked file to the conversion path and preserves the origina
 
     $media->refresh();
     expect($media->hasGeneratedConversion('watermarked'))->toBeTrue();
-
-})->after(fn () => isset($watermarkPng) && @unlink($watermarkPng));
-
-it('sends a notification to the user after successful watermarking', function () {
-    Notification::fake();
-
-    $watermarkPng = sys_get_temp_dir().'/'.uniqid('wm_', true).'.png';
-    file_put_contents($watermarkPng, 'fake-png-data');
-    Config::set('archeo.watermark_image', $watermarkPng);
-
-    $user = User::factory()->create();
-    $activity = Activity::factory()->create();
-
-    $pdfPath = sys_get_temp_dir().'/test_wm_notify.pdf';
-    file_put_contents($pdfPath, '%PDF-1.4 content');
-
-    Process::fake(function (PendingProcess $process) {
-        $command = $process->command;
-
-        if (in_array('identify', $command)) {
-            return Process::result(output: '595x842', exitCode: 0);
-        }
-
-        $outputArg = (string) collect($command)->last();
-        $path = str_starts_with($outputArg, 'pdf:') ? substr($outputArg, 4) : $outputArg;
-        file_put_contents($path, '%PDF-1.4 watermarked');
-
-        return Process::result(exitCode: 0);
-    });
-
-    $activity->addMedia($pdfPath)
-        ->usingFileName('report.pdf')
-        ->toMediaCollection('pdfs', 'public');
-
-    $media = $activity->getMedia('pdfs')->first();
-
-    (new WatermarkPdfJob($media->id, $user))->handle();
-
-    Notification::assertSentTo($user, DatabaseNotification::class,
-        fn ($notification) => $notification->data['title'] === __('archeo::activities.notifications.pdf_watermarked.title')
-    );
 
 })->after(fn () => isset($watermarkPng) && @unlink($watermarkPng));
 

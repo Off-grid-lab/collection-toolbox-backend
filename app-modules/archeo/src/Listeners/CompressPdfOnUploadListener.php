@@ -32,7 +32,7 @@ class CompressPdfOnUploadListener
 
         // Watermark the compressed PDF once compression finishes.
         if (WatermarkImage::isUsable(config('archeo.watermark_image'))) {
-            $jobs[] = new WatermarkPdfJob($media->id, $user);
+            $jobs[] = new WatermarkPdfJob($media->id);
         }
 
         Bus::chain($jobs)->dispatch();

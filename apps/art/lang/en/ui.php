@@ -7,6 +7,11 @@ return [
             'plural_label' => 'Artworks',
             'navigation_label' => 'Artworks',
         ],
+        'collection' => [
+            'label' => 'Collection',
+            'plural_label' => 'Collections',
+            'navigation_label' => 'Collections',
+        ],
     ],
     'sections' => [
         'basic_information' => 'Basic Information',
@@ -16,6 +21,7 @@ return [
         'measurements' => 'Measurements',
         'acquisition' => 'Acquisition',
         'collections' => 'Collections',
+        'publication' => 'Publication',
     ],
     'fields' => [
         'image' => 'Image',
@@ -23,6 +29,8 @@ return [
         'slug' => 'Slug',
         'title' => 'Title',
         'description' => 'Description',
+        'summary' => 'Summary',
+        'author' => 'Author',
         'authors' => 'Authors',
         'person' => 'Person',
         'author_label' => 'Label',
@@ -39,6 +47,11 @@ return [
         'acquisition_method' => 'Acquisition Method',
         'acquisition_date' => 'Acquisition Date',
         'collections' => 'Collections',
+        'category' => 'Category',
+        'published_at' => 'Published At',
+        'published' => 'Published',
+        'is_featured' => 'Featured',
+        'artworks_count' => 'Artworks',
         'created_at' => 'Created At',
         'updated_at' => 'Updated At',
     ],
@@ -47,5 +60,8 @@ return [
             'person' => 'Selecting a person will disable the manual label field.',
             'label' => 'Entering a manual label will disable the person selection.',
         ],
+    ],
+    'placeholders' => [
+        'unpublished' => 'Unpublished',
     ],
 ];

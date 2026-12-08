@@ -7,6 +7,11 @@ return [
             'plural_label' => 'Díla',
             'navigation_label' => 'Díla',
         ],
+        'collection' => [
+            'label' => 'Kolekce',
+            'plural_label' => 'Kolekce',
+            'navigation_label' => 'Kolekce',
+        ],
     ],
     'sections' => [
         'basic_information' => 'Základní informace',
@@ -16,6 +21,7 @@ return [
         'measurements' => 'Rozměry',
         'acquisition' => 'Akvizice',
         'collections' => 'Kolekce',
+        'publication' => 'Publikace',
     ],
     'fields' => [
         'image' => 'Obrázek',
@@ -23,6 +29,8 @@ return [
         'slug' => 'Slug',
         'title' => 'Název',
         'description' => 'Popis',
+        'summary' => 'Shrnutí',
+        'author' => 'Autor',
         'authors' => 'Autoři',
         'person' => 'Osoba',
         'author_label' => 'Popisek',
@@ -39,6 +47,11 @@ return [
         'acquisition_method' => 'Způsob nabytí',
         'acquisition_date' => 'Datum nabytí',
         'collections' => 'Kolekce',
+        'category' => 'Kategorie',
+        'published_at' => 'Publikováno',
+        'published' => 'Publikováno',
+        'is_featured' => 'Doporučené',
+        'artworks_count' => 'Počet děl',
         'created_at' => 'Vytvořeno',
         'updated_at' => 'Upraveno',
     ],
@@ -47,5 +60,8 @@ return [
             'person' => 'Výběr osoby zakáže ruční zadání popisku.',
             'label' => 'Zadání ručního popisku zakáže výběr osoby.',
         ],
+    ],
+    'placeholders' => [
+        'unpublished' => 'Nepublikováno',
     ],
 ];

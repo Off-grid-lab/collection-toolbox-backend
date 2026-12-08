@@ -7,6 +7,11 @@ return [
             'plural_label' => 'Diela',
             'navigation_label' => 'Diela',
         ],
+        'collection' => [
+            'label' => 'Kolekcia',
+            'plural_label' => 'Kolekcie',
+            'navigation_label' => 'Kolekcie',
+        ],
     ],
     'sections' => [
         'basic_information' => 'Základné informácie',
@@ -16,6 +21,7 @@ return [
         'measurements' => 'Rozmery',
         'acquisition' => 'Akvizícia',
         'collections' => 'Kolekcie',
+        'publication' => 'Publikovanie',
     ],
     'fields' => [
         'image' => 'Obrázok',
@@ -23,6 +29,8 @@ return [
         'slug' => 'Slug',
         'title' => 'Názov',
         'description' => 'Popis',
+        'summary' => 'Zhrnutie',
+        'author' => 'Autor',
         'authors' => 'Autori',
         'person' => 'Osoba',
         'author_label' => 'Popisok',
@@ -39,6 +47,11 @@ return [
         'acquisition_method' => 'Spôsob nadobudnutia',
         'acquisition_date' => 'Dátum nadobudnutia',
         'collections' => 'Kolekcie',
+        'category' => 'Kategória',
+        'published_at' => 'Publikované',
+        'published' => 'Publikované',
+        'is_featured' => 'Odporúčané',
+        'artworks_count' => 'Počet diel',
         'created_at' => 'Vytvorené',
         'updated_at' => 'Upravené',
     ],
@@ -47,5 +60,8 @@ return [
             'person' => 'Výber osoby zakáže ručné zadanie popisku.',
             'label' => 'Zadanie ručného popisku zakáže výber osoby.',
         ],
+    ],
+    'placeholders' => [
+        'unpublished' => 'Nepublikované',
     ],
 ];

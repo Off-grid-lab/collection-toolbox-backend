@@ -19,6 +19,7 @@ use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Metafori\Art\Filament\Resources\Artworks\ArtworkResource;
+use Metafori\Art\Filament\Resources\Collections\CollectionResource;
 use Metafori\Core\Filament\Resources\UserResource;
 use Metafori\Core\Http\Middleware\SetPreferredLocale;
 
@@ -35,6 +36,7 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->resources([
                 ArtworkResource::class,
+                CollectionResource::class,
                 UserResource::class,
             ])
             ->pages([

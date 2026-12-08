@@ -1,0 +1,23 @@
+<?php
+
+namespace Livewire\Features\SupportTesting;
+
+use Closure;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
+
+/**
+ * @method static assertCanSeeTableRecords(array<int, mixed>|Collection<int, mixed> $records, bool $inOrder = false)
+ * @method static assertCanNotSeeTableRecords(array<int, mixed>|Collection<int, mixed> $records)
+ * @method static filterTable(string $name, mixed $data = null)
+ * @method static resetTableFilters()
+ * @method static fillForm(array<string, mixed>|Closure $state = [], ?string $form = null)
+ * @method static assertHasFormErrors(array<int|string, mixed> $keys = [], ?string $form = null)
+ * @method static assertHasNoFormErrors(array<int|string, mixed> $keys = [], ?string $form = null)
+ * @method static assertNotified(object|string|null $notification = null)
+ * @method static callAction(string|object|array<mixed> $actions, array<string, mixed> $data = [], array<string, mixed> $arguments = [])
+ * @method static callTableAction(string|array<mixed> $actions, Model|int|string|null $record = null, array<string, mixed> $data = [], array<string, mixed> $arguments = [])
+ * @method static assertHasTableActionErrors(array<int|string, mixed> $keys = [])
+ * @method static assertHasNoTableActionErrors(array<int|string, mixed> $keys = [])
+ */
+class Testable {}

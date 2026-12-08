@@ -11,6 +11,8 @@ parameters:
         - apps/archeo/bootstrap/app.php
         - apps/art/bootstrap/app.php
         - apps/etno/bootstrap/app.php
+    stubFiles:
+        - stubs/livewire-testable.stub
     paths:
         - apps/
     excludePaths:

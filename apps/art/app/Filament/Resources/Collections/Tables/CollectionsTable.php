@@ -23,12 +23,32 @@ class CollectionsTable
                 TextColumn::make('title')
                     ->label(__('art::ui.fields.title'))
                     ->searchable()
-                    ->sortable()
+                    ->sortable(query: function (Builder $query, string $direction): Builder {
+                        $direction = \strtolower($direction) === 'desc' ? 'desc' : 'asc';
+
+                        return $query->orderByRaw(
+                            "COALESCE(NULLIF(collections.title->>?, ''), NULLIF(collections.title->>?, '')) {$direction}",
+                            [app()->getLocale(), config('app.fallback_locale')],
+                        );
+                    })
                     ->limit(50),
                 TextColumn::make('category.title')
                     ->label(__('art::ui.fields.category'))
                     ->badge()
-                    ->sortable(),
+                    ->sortable(query: function (Builder $query, string $direction): Builder {
+                        $direction = \strtolower($direction) === 'desc' ? 'desc' : 'asc';
+
+                        return $query->orderBy(
+                            CollectionCategory::query()
+                                ->selectRaw(
+                                    "COALESCE(NULLIF(title->>?, ''), NULLIF(title->>?, ''))",
+                                    [app()->getLocale(), config('app.fallback_locale')],
+                                )
+                                ->whereColumn('collection_categories.id', 'collections.collection_category_id')
+                                ->limit(1),
+                            $direction,
+                        );
+                    }),
                 TextColumn::make('author')
                     ->label(__('art::ui.fields.author'))
                     ->searchable()

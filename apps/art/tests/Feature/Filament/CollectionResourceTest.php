@@ -2,8 +2,13 @@
 
 use Filament\Actions\AttachAction;
 use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\DetachAction;
+use Filament\Actions\DetachBulkAction;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Scout\EngineManager;
+use Laravel\Scout\Engines\NullEngine;
 use Livewire\Livewire;
 use Metafori\Art\Filament\Resources\Collections\Pages\CreateCollection;
 use Metafori\Art\Filament\Resources\Collections\Pages\EditCollection;
@@ -168,4 +173,156 @@ it('can attach and detach artworks via the relation manager', function () {
         ->assertCanNotSeeTableRecords([$artwork]);
 
     expect($collection->fresh()->artworks)->toBeEmpty();
+});
+
+it('can reorder artworks on the pivot table via the relation manager', function () {
+    $collection = Collection::factory()->create();
+    $first = Artwork::factory()->create();
+    $second = Artwork::factory()->create();
+
+    $collection->artworks()->attach($first->id, ['sort_order' => 1]);
+    $collection->artworks()->attach($second->id, ['sort_order' => 2]);
+
+    Livewire::test(ArtworksRelationManager::class, [
+        'ownerRecord' => $collection,
+        'pageClass' => EditCollection::class,
+    ])
+        ->call('reorderTable', [(string) $second->id, (string) $first->id]);
+
+    expect($collection->fresh()->artworks->pluck('id')->all())->toBe([$second->id, $first->id]);
+});
+
+it('synchronizes artwork search index when attaching, detaching, or bulk-detaching in the relation manager', function () {
+    $indexed = [];
+    $engine = new class($indexed) extends NullEngine
+    {
+        /** @param array<int, array<string, mixed>> $indexed */
+        public function __construct(public array &$indexed) {}
+
+        /** @param EloquentCollection<int, Artwork> $models */
+        public function update($models): void
+        {
+            foreach ($models as $model) {
+                $this->indexed[$model->getKey()] = $model->toSearchableArray();
+            }
+        }
+    };
+
+    app(EngineManager::class)->extend('recording', fn () => $engine);
+    config(['scout.driver' => 'recording', 'scout.queue' => false]);
+
+    $collection = Collection::factory()->create();
+    $artwork1 = Artwork::factory()->create();
+    $artwork2 = Artwork::factory()->create();
+
+    Livewire::test(ArtworksRelationManager::class, [
+        'ownerRecord' => $collection,
+        'pageClass' => EditCollection::class,
+    ])
+        ->callTableAction(AttachAction::class, data: ['recordId' => $artwork1->id])
+        ->callTableAction(AttachAction::class, data: ['recordId' => $artwork2->id]);
+
+    expect($indexed[$artwork1->id]['collection']['id'] ?? null)->toBe([$collection->id])
+        ->and($indexed[$artwork2->id]['collection']['id'] ?? null)->toBe([$collection->id]);
+
+    Livewire::test(ArtworksRelationManager::class, [
+        'ownerRecord' => $collection,
+        'pageClass' => EditCollection::class,
+    ])
+        ->callTableAction(DetachAction::class, $artwork1);
+
+    expect($indexed[$artwork1->id]['collection']['id'] ?? null)->toBe([]);
+
+    Livewire::test(ArtworksRelationManager::class, [
+        'ownerRecord' => $collection,
+        'pageClass' => EditCollection::class,
+    ])
+        ->callTableBulkAction(DetachBulkAction::class, [$artwork2]);
+
+    expect($indexed[$artwork2->id]['collection']['id'] ?? null)->toBe([]);
+});
+
+it('reindexes affected artworks when collections are deleted via row, bulk, or edit actions', function () {
+    $indexed = [];
+    $engine = new class($indexed) extends NullEngine
+    {
+        /** @param array<int, array<string, mixed>> $indexed */
+        public function __construct(public array &$indexed) {}
+
+        /** @param EloquentCollection<int, Artwork> $models */
+        public function update($models): void
+        {
+            foreach ($models as $model) {
+                $this->indexed[$model->getKey()] = $model->toSearchableArray();
+            }
+        }
+    };
+
+    app(EngineManager::class)->extend('recording', fn () => $engine);
+    config(['scout.driver' => 'recording', 'scout.queue' => false]);
+
+    $rowCollection = Collection::factory()->create();
+    $bulkCollection = Collection::factory()->create();
+    $editCollection = Collection::factory()->create();
+
+    $rowArtwork = Artwork::factory()->create();
+    $bulkArtwork = Artwork::factory()->create();
+    $editArtwork = Artwork::factory()->create();
+
+    $rowCollection->artworks()->attach($rowArtwork);
+    $bulkCollection->artworks()->attach($bulkArtwork);
+    $editCollection->artworks()->attach($editArtwork);
+
+    expect($indexed[$rowArtwork->id]['collection']['id'] ?? null)->toBe([$rowCollection->id])
+        ->and($indexed[$bulkArtwork->id]['collection']['id'] ?? null)->toBe([$bulkCollection->id])
+        ->and($indexed[$editArtwork->id]['collection']['id'] ?? null)->toBe([$editCollection->id]);
+
+    Livewire::test(ListCollections::class)
+        ->callTableAction(DeleteAction::class, $rowCollection)
+        ->callTableBulkAction(DeleteBulkAction::class, [$bulkCollection]);
+
+    Livewire::test(EditCollection::class, ['record' => $editCollection->getRouteKey()])
+        ->callAction(DeleteAction::class);
+
+    expect($indexed[$rowArtwork->id]['collection']['id'] ?? null)->toBe([])
+        ->and($indexed[$bulkArtwork->id]['collection']['id'] ?? null)->toBe([])
+        ->and($indexed[$editArtwork->id]['collection']['id'] ?? null)->toBe([]);
+});
+
+it('sorts collections by translated title and category title using the current locale with fallback', function () {
+    app()->setLocale('cs');
+    config(['app.fallback_locale' => 'en']);
+
+    $categoryZulu = CollectionCategory::factory()->create([
+        'title' => ['cs' => 'Zulu Cat'],
+    ]);
+    $categoryAlpha = CollectionCategory::factory()->create([
+        'title' => ['cs' => 'Alpha Cat', 'en' => 'Alpha Cat EN'],
+    ]);
+    $categoryMiddle = CollectionCategory::factory()->create([
+        'title' => ['en' => 'Middle Cat'],
+    ]);
+
+    $zulu = Collection::factory()->create([
+        'collection_category_id' => $categoryAlpha->id,
+        'title' => ['cs' => 'Zulu'],
+    ]);
+    $alpha = Collection::factory()->create([
+        'collection_category_id' => $categoryZulu->id,
+        'title' => ['cs' => 'Alpha', 'en' => 'Alpha EN'],
+    ]);
+    $middle = Collection::factory()->create([
+        'collection_category_id' => $categoryMiddle->id,
+        'title' => ['en' => 'Middle'],
+    ]);
+
+    Livewire::test(ListCollections::class)
+        ->sortTable('title', 'asc')
+        ->assertCanSeeTableRecords([$alpha, $middle, $zulu], inOrder: true)
+        ->sortTable('title', 'desc')
+        ->assertCanSeeTableRecords([$zulu, $middle, $alpha], inOrder: true)
+        ->sortTable('category.title', 'asc')
+        ->assertCanSeeTableRecords([$zulu, $middle, $alpha], inOrder: true)
+        ->sortTable('category.title', 'desc')
+        ->assertCanSeeTableRecords([$alpha, $middle, $zulu], inOrder: true);
 });

@@ -11,6 +11,7 @@ use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Metafori\Art\Enums\AcquisitionMethod;
 use Metafori\Art\Models\Artwork;
 use Metafori\Art\Models\ArtworkAuthor;
@@ -34,7 +35,14 @@ class ArtworksTable
                 TextColumn::make('title')
                     ->label(__('art::ui.fields.title'))
                     ->searchable()
-                    ->sortable()
+                    ->sortable(query: function (Builder $query, string $direction): Builder {
+                        $direction = \strtolower($direction) === 'desc' ? 'desc' : 'asc';
+
+                        return $query->orderByRaw(
+                            "COALESCE(NULLIF(artworks.title->>?, ''), NULLIF(artworks.title->>?, '')) {$direction}",
+                            [app()->getLocale(), config('app.fallback_locale')],
+                        );
+                    })
                     ->limit(50),
                 TextColumn::make('authors')
                     ->label(__('art::ui.fields.authors'))

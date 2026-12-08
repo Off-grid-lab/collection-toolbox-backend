@@ -17,6 +17,7 @@ use Metafori\Art\Enums\Medium;
 use Metafori\Art\Enums\ObjectType;
 use Metafori\Art\Enums\Technique;
 use Metafori\Art\Enums\WorkType;
+use Metafori\Art\Models\Pivots\ArtworkCollection;
 use Metafori\Core\Data\FuzzyDate;
 use Metafori\Core\Traits\HasFuzzyDates;
 use Spatie\MediaLibrary\HasMedia;
@@ -130,7 +131,10 @@ class Artwork extends Model implements HasMedia
 
     public function collections(): BelongsToMany
     {
-        return $this->belongsToMany(Collection::class, 'artwork_collection')->orderByPivot('sort_order');
+        return $this->belongsToMany(Collection::class, 'artwork_collection')
+            ->using(ArtworkCollection::class)
+            ->withPivot('sort_order')
+            ->orderByPivot('sort_order');
     }
 
     public function registerMediaCollections(): void

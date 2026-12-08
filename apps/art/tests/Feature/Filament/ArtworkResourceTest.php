@@ -1,7 +1,10 @@
 <?php
 
 use Filament\Actions\DeleteAction;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Scout\EngineManager;
+use Laravel\Scout\Engines\NullEngine;
 use Livewire\Livewire;
 use Metafori\Art\Enums\AcquisitionMethod;
 use Metafori\Art\Enums\MeasurementType;
@@ -14,6 +17,7 @@ use Metafori\Art\Filament\Resources\Artworks\Pages\CreateArtwork;
 use Metafori\Art\Filament\Resources\Artworks\Pages\EditArtwork;
 use Metafori\Art\Filament\Resources\Artworks\Pages\ListArtworks;
 use Metafori\Art\Models\Artwork;
+use Metafori\Art\Models\ArtworkAuthor;
 use Metafori\Art\Models\Collection;
 use Metafori\Core\Database\Seeders\RoleSeeder;
 use Metafori\Core\Enums\DatePrecision;
@@ -201,4 +205,100 @@ it('can edit an artwork including authors and delete it', function () {
         ->callAction(DeleteAction::class);
 
     assertModelMissing($artwork);
+});
+
+it('reindexes the artwork with its collections after creation', function () {
+    $indexed = [];
+    $engine = new class($indexed) extends NullEngine
+    {
+        /** @param array<int, array<string, mixed>> $indexed */
+        public function __construct(public array &$indexed) {}
+
+        /** @param EloquentCollection<int, Artwork> $models */
+        public function update($models): void
+        {
+            foreach ($models as $model) {
+                $this->indexed[$model->getKey()] = $model->toSearchableArray();
+            }
+        }
+    };
+
+    app(EngineManager::class)->extend('recording', fn () => $engine);
+    config(['scout.driver' => 'recording', 'scout.queue' => false]);
+
+    $collection = Collection::factory()->create();
+
+    Livewire::test(CreateArtwork::class)
+        ->fillForm([
+            'slug' => 'indexed-artwork',
+            'title' => ['en' => 'Indexed Artwork'],
+            'collections' => [$collection->id],
+        ])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    $artwork = Artwork::where('slug', 'indexed-artwork')->firstOrFail();
+
+    expect($indexed[$artwork->id]['collection']['id'] ?? null)->toBe([$collection->id]);
+});
+
+it('persists cleared values when switching existing author rows between person and label', function () {
+    $artwork = Artwork::factory()->create();
+    $person1 = Person::factory()->create();
+    $person2 = Person::factory()->create();
+
+    $personAuthor = ArtworkAuthor::factory()->for($artwork)->for($person1)->create([
+        'label' => null,
+        'sort_order' => 1,
+    ]);
+    $labelAuthor = ArtworkAuthor::factory()->for($artwork)->create([
+        'person_id' => null,
+        'label' => 'Anonymous',
+        'sort_order' => 2,
+    ]);
+
+    Livewire::test(EditArtwork::class, ['record' => $artwork->getRouteKey()])
+        ->fillForm([
+            'authors' => [
+                "record-{$personAuthor->id}" => [
+                    'person_id' => null,
+                    'label' => 'Workshop of Master',
+                ],
+                "record-{$labelAuthor->id}" => [
+                    'person_id' => $person2->id,
+                    'label' => null,
+                ],
+            ],
+        ])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    $personAuthor->refresh();
+    $labelAuthor->refresh();
+
+    expect($personAuthor->person_id)->toBeNull()
+        ->and($personAuthor->label)->toBe('Workshop of Master')
+        ->and($labelAuthor->person_id)->toBe($person2->id)
+        ->and($labelAuthor->label)->toBeNull();
+});
+
+it('sorts artworks by translated title using the current locale with fallback', function () {
+    app()->setLocale('cs');
+    config(['app.fallback_locale' => 'en']);
+
+    $zulu = Artwork::factory()->create([
+        'title' => ['cs' => 'Zulu'],
+    ]);
+    $alpha = Artwork::factory()->create([
+        'title' => ['cs' => 'Alpha', 'en' => 'Alpha EN'],
+    ]);
+    $middleFallback = Artwork::factory()->create([
+        'title' => ['en' => 'Middle'],
+    ]);
+
+    Livewire::test(ListArtworks::class)
+        ->sortTable('title', 'asc')
+        ->assertCanSeeTableRecords([$alpha, $middleFallback, $zulu], inOrder: true)
+        ->sortTable('title', 'desc')
+        ->assertCanSeeTableRecords([$zulu, $middleFallback, $alpha], inOrder: true);
 });

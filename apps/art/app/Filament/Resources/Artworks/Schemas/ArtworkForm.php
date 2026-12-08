@@ -71,6 +71,8 @@ class ArtworkForm
                                     ->live()
                                     ->withOptionForm()
                                     ->disabled(fn (Get $get): bool => filled($get('label')))
+                                    ->saved()
+                                    ->dehydrateStateUsing(fn (mixed $state, Get $get): mixed => filled($get('label')) ? null : $state)
                                     ->helperText(__('art::ui.helpers.authors.person'))
                                     ->required(fn (Get $get): bool => blank($get('label'))),
                                 TextInput::make('label')
@@ -78,6 +80,8 @@ class ArtworkForm
                                     ->maxLength(255)
                                     ->live()
                                     ->disabled(fn (Get $get): bool => filled($get('person_id')))
+                                    ->saved()
+                                    ->dehydrateStateUsing(fn (mixed $state, Get $get): mixed => filled($get('person_id')) ? null : $state)
                                     ->helperText(__('art::ui.helpers.authors.label'))
                                     ->required(fn (Get $get): bool => blank($get('person_id'))),
                             ])

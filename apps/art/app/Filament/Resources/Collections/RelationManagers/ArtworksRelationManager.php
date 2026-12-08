@@ -43,7 +43,14 @@ class ArtworksRelationManager extends RelationManager
                 TextColumn::make('title')
                     ->label(__('art::ui.fields.title'))
                     ->searchable()
-                    ->sortable()
+                    ->sortable(query: function (Builder $query, string $direction): Builder {
+                        $direction = \strtolower($direction) === 'desc' ? 'desc' : 'asc';
+
+                        return $query->orderByRaw(
+                            "COALESCE(NULLIF(artworks.title->>?, ''), NULLIF(artworks.title->>?, '')) {$direction}",
+                            [app()->getLocale(), config('app.fallback_locale')],
+                        );
+                    })
                     ->limit(50),
                 TextColumn::make('dating')
                     ->label(__('art::ui.fields.dating')),

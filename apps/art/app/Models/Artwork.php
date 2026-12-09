@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Casts\AsCollection;
 use Illuminate\Database\Eloquent\Casts\AsEnumCollection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
@@ -35,15 +36,21 @@ use Spatie\Translatable\HasTranslations;
  * @property FuzzyDate|null $creation_date
  * @property Carbon|null $creation_date_start
  * @property Carbon|null $creation_date_end
+ * @property array<string, mixed>|null $creation_date_settings
  * @property \Illuminate\Support\Collection<int, WorkType>|null $work_types
  * @property \Illuminate\Support\Collection<int, ObjectType>|null $object_types
  * @property \Illuminate\Support\Collection<int, Medium>|null $mediums
  * @property \Illuminate\Support\Collection<int, Technique>|null $techniques
  * @property AcquisitionMethod|null $acquisition_method
  * @property FuzzyDate|null $acquisition_date
+ * @property Carbon|null $acquisition_date_start
+ * @property Carbon|null $acquisition_date_end
+ * @property array<string, mixed>|null $acquisition_date_settings
  * @property \Illuminate\Support\Collection<int, Measurement>|null $measurements
+ * @property int|null $artwork_import_id
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property-read ArtworkImport|null $artworkImport
  * @property-read \Illuminate\Database\Eloquent\Collection<int, ArtworkAuthor> $authors
  * @property-read \Illuminate\Database\Eloquent\Collection<int, Collection> $collections
  */
@@ -124,11 +131,17 @@ class Artwork extends Model implements HasMedia
         ];
     }
 
+    /**
+     * @return HasMany<ArtworkAuthor, $this>
+     */
     public function authors(): HasMany
     {
         return $this->hasMany(ArtworkAuthor::class)->orderBy('sort_order');
     }
 
+    /**
+     * @return BelongsToMany<Collection, $this, ArtworkCollection>
+     */
     public function collections(): BelongsToMany
     {
         return $this->belongsToMany(Collection::class, 'artwork_collection')
@@ -152,5 +165,13 @@ class Artwork extends Model implements HasMedia
             ->width(2048)
             ->height(2048)
             ->format('webp');
+    }
+
+    /**
+     * @return BelongsTo<ArtworkImport, $this>
+     */
+    public function artworkImport(): BelongsTo
+    {
+        return $this->belongsTo(ArtworkImport::class, 'artwork_import_id');
     }
 }

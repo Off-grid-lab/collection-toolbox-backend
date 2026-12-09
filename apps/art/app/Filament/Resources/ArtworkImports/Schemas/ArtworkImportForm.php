@@ -1,0 +1,162 @@
+<?php
+
+namespace Metafori\Art\Filament\Resources\ArtworkImports\Schemas;
+
+use Closure;
+use Filament\Actions\EditAction;
+use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+use Metafori\Art\Contracts\ArtworkImporter;
+use Metafori\Art\Jobs\ProcessArtworkImportRunJob;
+use Metafori\Art\Models\ArtworkImport;
+use Throwable;
+
+class ArtworkImportForm
+{
+    public static function editAction(): EditAction
+    {
+        return EditAction::make()
+            ->using(fn (ArtworkImport $record, array $data): ArtworkImport => static::handleUpdate($record, $data));
+    }
+
+    public static function handleUpdate(ArtworkImport $record, array $data): ArtworkImport
+    {
+        $path = $data['path'] ?? null;
+
+        if (\is_array($path)) {
+            $path = \count($path) > 0 ? \reset($path) : null;
+        }
+
+        if (blank($path)) {
+            $path = null;
+        }
+
+        $rawUploadedName = $data['uploaded_file_name'] ?? $data['file_name'] ?? null;
+
+        if (\is_array($rawUploadedName)) {
+            $rawUploadedName = \reset($rawUploadedName);
+        }
+
+        $storedPath = null;
+
+        if ($path instanceof UploadedFile) {
+            $rawUploadedName = $path->getClientOriginalName() ?: $rawUploadedName;
+            $path = $path->store('artwork-imports/runs', 'local');
+            $storedPath = \is_string($path) ? $path : null;
+        }
+
+        $fileName = \is_string($rawUploadedName) && $rawUploadedName !== ''
+            ? $rawUploadedName
+            : ($record->file_name ?: ($path ? \pathinfo((string) $path, PATHINFO_BASENAME) : 'import.csv'));
+
+        if ($fileName !== $record->file_name && ArtworkImport::query()->where('file_name', $fileName)->where('id', '!=', $record->getKey())->exists()) {
+            if ($storedPath !== null) {
+                Storage::disk('local')->delete($storedPath);
+            }
+
+            throw ValidationException::withMessages([
+                'path' => __('art::ui.validation.import_file_name_already_exists', ['filename' => $fileName]),
+            ]);
+        }
+
+        $settings = [
+            'file_name' => $fileName,
+            'delete_missing' => \array_key_exists('delete_missing', $data) ? (bool) $data['delete_missing'] : (bool) $record->delete_missing,
+        ];
+
+        if ($path) {
+            $importer = app(ArtworkImporter::class);
+
+            try {
+                $run = $importer->createRun(
+                    path: (string) $path,
+                    originalFileName: $fileName,
+                    disk: 'local',
+                    deleteMissing: $settings['delete_missing'],
+                    import: $record,
+                );
+
+                ProcessArtworkImportRunJob::dispatch($run->id)->afterCommit();
+
+                Notification::make()
+                    ->title(__('art::ui.notifications.run_queued'))
+                    ->body(__('art::ui.notifications.run_queued_body'))
+                    ->success()
+                    ->send();
+            } catch (Throwable $e) {
+                if ($storedPath !== null) {
+                    Storage::disk('local')->delete($storedPath);
+                }
+
+                throw ValidationException::withMessages([
+                    'path' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        if (! $path) {
+            $record->update($settings);
+        }
+
+        return $record;
+    }
+
+    public static function configure(Schema $schema): Schema
+    {
+        return $schema
+            ->columns(1)
+            ->components([
+                Section::make(__('art::ui.sections.import'))
+                    ->schema([
+                        FileUpload::make('path')
+                            ->label(__('art::ui.fields.path'))
+                            ->disk('local')
+                            ->directory('artwork-imports/runs')
+                            ->storeFileNamesIn('uploaded_file_name')
+                            ->acceptedFileTypes(['text/csv', 'text/plain', 'application/csv', 'application/vnd.ms-excel'])
+                            ->maxSize(50 * 1024)
+                            ->nullable()
+                            ->rules([
+                                fn (?Model $record): Closure => function (string $attribute, mixed $value, Closure $fail) use ($record): void {
+                                    if (blank($value)) {
+                                        return;
+                                    }
+
+                                    try {
+                                        app(ArtworkImporter::class)->validateHeaders($value);
+                                    } catch (Throwable $e) {
+                                        $fail($e->getMessage());
+
+                                        return;
+                                    }
+
+                                    $fileName = null;
+                                    if ($value instanceof UploadedFile) {
+                                        $fileName = $value->getClientOriginalName();
+                                    } elseif (\is_string($value)) {
+                                        $fileName = \pathinfo($value, PATHINFO_BASENAME);
+                                    }
+
+                                    if ($fileName && $record instanceof ArtworkImport && $fileName !== $record->file_name && ArtworkImport::query()->where('file_name', $fileName)->where('id', '!=', $record->getKey())->exists()) {
+                                        $fail(__('art::ui.validation.import_file_name_already_exists', ['filename' => $fileName]));
+                                    }
+                                },
+                            ]),
+                    ]),
+                Section::make(__('art::ui.sections.synchronization'))
+                    ->schema([
+                        Toggle::make('delete_missing')
+                            ->label(__('art::ui.fields.delete_missing'))
+                            ->helperText(__('art::ui.helpers.delete_missing'))
+                            ->default(false),
+                    ]),
+            ]);
+    }
+}

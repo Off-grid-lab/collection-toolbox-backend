@@ -120,6 +120,7 @@ return [
     ],
     'validation' => [
         'missing_csv_columns' => 'V CSV souboru chybí povinné sloupce: :columns',
+        'conflicting_csv_columns' => 'CSV sloupce ":alias" a ":canonical" nelze použít současně.',
         'no_header_row' => 'CSV soubor neobsahuje řádek se záhlavím.',
         'no_file_provided' => 'Nebyl zadán žádný soubor pro kontrolu hlaviček.',
         'run_already_in_progress' => 'Tento běh importu již probíhá.',

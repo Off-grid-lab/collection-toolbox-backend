@@ -120,6 +120,7 @@ return [
     ],
     'validation' => [
         'missing_csv_columns' => 'Missing CSV columns: :columns',
+        'conflicting_csv_columns' => 'CSV columns ":alias" and ":canonical" cannot be used together.',
         'no_header_row' => 'The CSV file does not contain a header row.',
         'no_file_provided' => 'No file provided to validate headers.',
         'run_already_in_progress' => 'This import run is already in progress.',

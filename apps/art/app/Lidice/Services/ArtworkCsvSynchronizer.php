@@ -233,11 +233,24 @@ class ArtworkCsvSynchronizer implements ArtworkImporter
             throw new InvalidArgumentException(__('art::ui.validation.no_header_row'));
         }
 
-        $headers = \array_map(function (?string $header): string {
-            $normalized = \mb_strtolower(\trim((string) \preg_replace('/^\xEF\xBB\xBF/', '', (string) $header)));
+        $normalizedHeaders = \array_map(
+            fn (?string $header): string => \mb_strtolower(\trim((string) \preg_replace('/^\xEF\xBB\xBF/', '', (string) $header))),
+            $rawHeaders,
+        );
 
-            return self::HEADER_ALIASES[$normalized] ?? $normalized;
-        }, $rawHeaders);
+        foreach (self::HEADER_ALIASES as $alias => $canonical) {
+            if (\in_array($alias, $normalizedHeaders, true) && \in_array($canonical, $normalizedHeaders, true)) {
+                throw new InvalidArgumentException(__('art::ui.validation.conflicting_csv_columns', [
+                    'alias' => $alias,
+                    'canonical' => $canonical,
+                ]));
+            }
+        }
+
+        $headers = \array_map(
+            fn (string $header): string => self::HEADER_ALIASES[$header] ?? $header,
+            $normalizedHeaders,
+        );
         $missingHeaders = \array_values(\array_diff(self::REQUIRED_HEADERS, $headers));
 
         if ($missingHeaders !== []) {

@@ -120,6 +120,7 @@ return [
     ],
     'validation' => [
         'missing_csv_columns' => 'V CSV súbore chýbajú povinné stĺpce: :columns',
+        'conflicting_csv_columns' => 'CSV stĺpce ":alias" a ":canonical" nemožno použiť súčasne.',
         'no_header_row' => 'CSV súbor neobsahuje riadok so záhlavím.',
         'no_file_provided' => 'Nebol zadaný žiadny súbor na kontrolu hlavičiek.',
         'run_already_in_progress' => 'Tento beh importu už prebieha.',

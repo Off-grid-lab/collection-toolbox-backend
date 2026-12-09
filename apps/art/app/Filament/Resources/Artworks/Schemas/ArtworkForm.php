@@ -157,8 +157,7 @@ class ArtworkForm
                         TranslatableTabs::make()
                             ->schema([
                                 TextInput::make('measurement_note')
-                                    ->label(__('art::ui.fields.measurement_note'))
-                                    ->maxLength(255),
+                                    ->label(__('art::ui.fields.measurement_note')),
                             ]),
                     ]),
 

@@ -976,6 +976,25 @@ test('stores descriptive measurement values in measurement_note while keeping nu
         ->and($second->getTranslations('measurement_note'))->toBe(['cs' => 'bez rámu']);
 });
 
+test('rejects CSV containing both rozměry and its alias rozměry (výška x šířka)', function () {
+    $row = artworkCsvRow(['inventární číslo' => 'F-CONFLICT', 'rozměry' => '42 x 54 cm']);
+    $headers = [...\array_keys($row), 'rozměry (výška x šířka)'];
+    $values = [...\array_values($row), ''];
+
+    $stream = \fopen('php://temp', 'r+');
+    \fputcsv($stream, $headers, escape: '');
+    \fputcsv($stream, $values, escape: '');
+    \rewind($stream);
+    $csv = \stream_get_contents($stream);
+    \fclose($stream);
+
+    $path = 'artwork-imports/runs/conflicting-headers.csv';
+    Storage::disk('local')->put($path, $csv);
+
+    expect(fn () => app(ArtworkCsvSynchronizer::class)->createRun($path, 'conflicting-headers.csv'))
+        ->toThrow(InvalidArgumentException::class);
+});
+
 /** @param array<string, string> $overrides @return array<string, string> */
 function artworkCsvRow(array $overrides = []): array
 {

@@ -57,7 +57,7 @@ class ViewArtworkImport extends ViewRecord
                         return;
                     }
 
-                    ProcessArtworkImportRunJob::dispatch($run->id)->afterCommit();
+                    ProcessArtworkImportRunJob::dispatch($run)->afterCommit();
                     $record->unsetRelation('latestRun');
 
                     Notification::make()

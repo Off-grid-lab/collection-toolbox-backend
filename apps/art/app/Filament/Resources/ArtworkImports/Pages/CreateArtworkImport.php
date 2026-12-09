@@ -218,7 +218,7 @@ class CreateArtworkImport extends CreateRecord
             ]);
         }
 
-        ProcessArtworkImportRunJob::dispatch($run->id)->afterCommit();
+        ProcessArtworkImportRunJob::dispatch($run)->afterCommit();
 
         Notification::make()
             ->title(__('art::ui.notifications.run_queued'))

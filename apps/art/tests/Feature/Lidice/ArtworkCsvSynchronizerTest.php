@@ -2,9 +2,9 @@
 
 namespace Metafori\Art\Tests\Feature\Lidice;
 
-use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Queue\Job;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -585,47 +585,40 @@ test('rejects duplicate slugs produced by different inventory numbers in the sam
         ->and($import->latestRun->fresh()->errors->first()->row)->toBe(3);
 });
 
-test('an import lock prevents another run from changing artworks or its run status', function (): void {
-    $import = createArtworkImport([artworkCsvRow()]);
-    $run = $import->latestRun;
-    $lock = Cache::lock('artwork-import:'.$import->id, 7500);
-    expect($lock->get())->toBeTrue();
-
-    try {
-        expect(fn () => app(ArtworkCsvSynchronizer::class)->applyRun($run))->toThrow(LockTimeoutException::class);
-        expect($run->fresh()->status)->toBe(ArtworkImportRunStatus::Queued)
-            ->and(Artwork::query()->count())->toBe(0);
-    } finally {
-        $lock->release();
-    }
-
-    expect(app(ArtworkCsvSynchronizer::class)->applyRun($run)['created'])->toBe(1);
-});
-
 test('a queued import job waits for another run of the same import without failing', function (): void {
     $import = createArtworkImport([artworkCsvRow()]);
     $firstRun = $import->latestRun;
     $secondRun = app(ArtworkCsvSynchronizer::class)->createRun($firstRun->path, $import->file_name, import: $import);
-    $lock = Cache::lock('artwork-import:'.$import->id, 7500);
+    $job = new ProcessArtworkImportRunJob($secondRun);
+    $middleware = $job->middleware()[0];
+
+    expect($middleware)->toBeInstanceOf(WithoutOverlapping::class);
+
+    /** @var WithoutOverlapping $middleware */
+    $lock = Cache::lock($middleware->getLockKey($job), 90);
     expect($lock->get())->toBeTrue();
+
     $expectation = mock(Job::class)->shouldReceive('release');
     if ($expectation instanceof Expectation) {
         $expectation->once()->with(60);
     }
-    $job = new ProcessArtworkImportRunJob($secondRun->id);
     $job->setJob(app(Job::class));
 
     try {
-        $job->handle(app(ArtworkCsvSynchronizer::class));
+        $middleware->handle($job, fn (ProcessArtworkImportRunJob $job) => $job->handle(app(ArtworkCsvSynchronizer::class)));
         expect($secondRun->fresh()->status)->toBe(ArtworkImportRunStatus::Queued)
             ->and($firstRun->fresh()->status)->toBe(ArtworkImportRunStatus::Queued)
             ->and(Artwork::query()->count())->toBe(0);
     } finally {
         $lock->release();
     }
+
+    $middleware->handle($job, fn (ProcessArtworkImportRunJob $job) => $job->handle(app(ArtworkCsvSynchronizer::class)));
+    expect($secondRun->fresh()->status)->toBe(ArtworkImportRunStatus::Completed)
+        ->and(Artwork::query()->count())->toBe(1);
 });
 
-test('a missing CSV source fails the run and releases its import lock', function (): void {
+test('a missing CSV source fails the run', function (): void {
     $import = createArtworkImport([artworkCsvRow()]);
     $run = $import->latestRun;
     Storage::disk('local')->delete($run->path);
@@ -633,9 +626,6 @@ test('a missing CSV source fails the run and releases its import lock', function
     expect(fn () => app(ArtworkCsvSynchronizer::class)->applyRun($run))->toThrow(UnreadableImportSource::class);
     expect($run->fresh()->status)->toBe(ArtworkImportRunStatus::Failed)
         ->and($run->fresh()->finished_at)->not->toBeNull();
-    $lock = Cache::lock('artwork-import:'.$import->id, 7500);
-    expect($lock->get())->toBeTrue();
-    $lock->release();
 });
 
 test('an import without a run fails without guessing a source file path', function (): void {
@@ -879,34 +869,20 @@ test('TranslatableMessage safely handles translation group keys and untrusted ar
         ->and(TranslatableMessage::translate($nested->toJson(), 'en'))->toContain(__('art::ui.validation.another_import', [], 'en'));
 });
 
-test('ProcessArtworkImportRunJob force-releases lock on timeout failure and uses dedicated long-running connection', function () {
+test('ProcessArtworkImportRunJob marks running run as failed and uses default queue settings', function () {
     $import = createArtworkImport([artworkCsvRow()]);
     $run = $import->latestRun;
     $run->update(['status' => ArtworkImportRunStatus::Running]);
 
-    $lock = Cache::lock('artwork-import:'.$import->id, 7500);
-    expect($lock->get())->toBeTrue();
-
-    $job = new ProcessArtworkImportRunJob($run->id);
+    $job = new ProcessArtworkImportRunJob($run);
     $job->failed(new RuntimeException('Job timed out'));
 
-    expect($run->fresh()->status)->toBe(ArtworkImportRunStatus::Failed);
-
-    $reacquired = Cache::lock('artwork-import:'.$import->id, 7500);
-    expect($reacquired->get())->toBeTrue();
-    $reacquired->release();
-
-    config()->set('queue.long_running_connection', 'database-long');
-    $dbJob = new ProcessArtworkImportRunJob($run->id);
-
-    expect(config('queue.connections.database.retry_after'))->toBe(90)
+    expect($run->fresh()->status)->toBe(ArtworkImportRunStatus::Failed)
+        ->and(config('queue.connections.database.retry_after'))->toBe(90)
         ->and(config('queue.connections.redis.retry_after'))->toBe(90)
         ->and(config('queue.connections.beanstalkd.retry_after'))->toBe(90)
-        ->and(config('queue.connections.database-long.retry_after'))->toBe(7500)
-        ->and(config('queue.connections.database-long.queue'))->toBe('long')
-        ->and(config('queue.connections.redis-long.retry_after'))->toBe(7500)
-        ->and(config('queue.connections.redis-long.queue'))->toBe('long')
-        ->and($dbJob->connection)->toBe('database-long');
+        ->and($job->connection)->toBeNull()
+        ->and($job->timeout)->toBe(60);
 });
 
 test('ownership collision does not create orphaned collection rows', function () {

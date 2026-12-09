@@ -2,8 +2,6 @@
 
 namespace Metafori\Art\Lidice\Services;
 
-use Illuminate\Contracts\Cache\LockTimeoutException;
-use Illuminate\Support\Facades\Cache;
 use InvalidArgumentException;
 use Metafori\Art\Contracts\ArtworkImporter;
 use Metafori\Art\Enums\ArtworkImportRunStatus;
@@ -89,27 +87,17 @@ class ArtworkCsvSynchronizer implements ArtworkImporter
     /** @return array{rows: int, created: int, updated: int, deleted: int, failed: int} */
     public function applyRun(ArtworkImportRun $run): array
     {
-        $lock = Cache::lock('artwork-import:'.$run->artwork_import_id, 7500);
+        $run->refresh();
 
-        if (! $lock->get()) {
-            throw new LockTimeoutException(__('art::ui.validation.run_already_in_progress'));
+        if ($run->status === ArtworkImportRunStatus::Running) {
+            throw new RuntimeException(__('art::ui.validation.run_already_in_progress'));
         }
 
-        try {
-            $run->refresh();
-
-            if ($run->status === ArtworkImportRunStatus::Running) {
-                throw new RuntimeException(__('art::ui.validation.run_already_in_progress'));
-            }
-
-            if (\in_array($run->status, [ArtworkImportRunStatus::Completed, ArtworkImportRunStatus::CompletedWithErrors], true)) {
-                throw new RuntimeException(__('art::ui.validation.run_already_completed'));
-            }
-
-            return $this->processRun($run);
-        } finally {
-            $lock->release();
+        if (\in_array($run->status, [ArtworkImportRunStatus::Completed, ArtworkImportRunStatus::CompletedWithErrors], true)) {
+            throw new RuntimeException(__('art::ui.validation.run_already_completed'));
         }
+
+        return $this->processRun($run);
     }
 
     /** @return array{rows: int, created: int, updated: int, deleted: int, failed: int} */

@@ -623,6 +623,31 @@ test('artwork import uses configured default filesystem disk instead of hardcode
         ->and(Storage::disk('s3')->exists($run->path))->toBeTrue();
 });
 
+test('handleUpdate throws validation exception without saving settings when storing replacement CSV fails', function () {
+    $import = ArtworkImport::create([
+        'file_name' => 'original.csv',
+        'delete_missing' => false,
+    ]);
+
+    $file = new class(__FILE__, 'replacement.csv', 'text/csv', null, true) extends UploadedFile
+    {
+        public function store($path = '', $options = []): string|false
+        {
+            return false;
+        }
+    };
+
+    expect(fn () => ArtworkImportForm::handleUpdate($import, [
+        'path' => $file,
+        'delete_missing' => true,
+    ]))->toThrow(ValidationException::class);
+
+    $import->refresh();
+    expect($import->file_name)->toBe('original.csv')
+        ->and($import->delete_missing)->toBeFalse()
+        ->and($import->runs()->count())->toBe(0);
+});
+
 test('run now action shows danger notification when CSV file is missing and refreshes latestRun when queued', function () {
     Storage::fake('local');
     Queue::fake();

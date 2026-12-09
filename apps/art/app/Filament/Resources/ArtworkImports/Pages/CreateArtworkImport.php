@@ -184,7 +184,15 @@ class CreateArtworkImport extends CreateRecord
         if ($path instanceof UploadedFile) {
             $rawFileName = $path->getClientOriginalName() ?: $rawFileName;
             $path = $path->store('artwork-imports/runs');
-            $storedPath = \is_string($path) ? $path : null;
+
+            if ($path === false) {
+                throw ValidationException::withMessages([
+                    'data.path' => __('art::ui.validation.import_file_store_failed'),
+                    'path' => __('art::ui.validation.import_file_store_failed'),
+                ]);
+            }
+
+            $storedPath = $path;
         } elseif (\is_string($path) && \str_starts_with($path, 'artwork-imports/runs/')) {
             $storedPath = $path;
         }

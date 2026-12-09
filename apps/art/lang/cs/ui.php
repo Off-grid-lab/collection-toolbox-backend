@@ -123,6 +123,7 @@ return [
         'conflicting_csv_columns' => 'CSV sloupce ":alias" a ":canonical" nelze použít současně.',
         'no_header_row' => 'CSV soubor neobsahuje řádek se záhlavím.',
         'no_file_provided' => 'Nebyl zadán žádný soubor pro kontrolu hlaviček.',
+        'import_file_store_failed' => 'Nahraný soubor CSV se nepodařilo uložit.',
         'run_already_in_progress' => 'Tento běh importu již probíhá.',
         'run_already_completed' => 'Tento běh importu již byl dokončen.',
         'no_run_available' => 'K aplikaci není k dispozici žádný běh importu.',

@@ -49,7 +49,7 @@ class ArtworkImportForm
 
         if ($path instanceof UploadedFile) {
             $rawUploadedName = $path->getClientOriginalName() ?: $rawUploadedName;
-            $path = $path->store('artwork-imports/runs', 'local');
+            $path = $path->store('artwork-imports/runs');
             $storedPath = \is_string($path) ? $path : null;
         } elseif (\is_string($path) && \str_starts_with($path, 'artwork-imports/runs/')) {
             $storedPath = $path;
@@ -79,7 +79,6 @@ class ArtworkImportForm
                 $run = $importer->createRun(
                     path: (string) $path,
                     originalFileName: $fileName,
-                    disk: 'local',
                     deleteMissing: $settings['delete_missing'],
                     import: $record,
                 );
@@ -113,11 +112,13 @@ class ArtworkImportForm
             return;
         }
 
-        if (ArtworkImportRun::query()->where('disk', 'local')->where('path', $storedPath)->exists()) {
+        $disk = config()->string('filesystems.default', 'local');
+
+        if (ArtworkImportRun::query()->where('disk', $disk)->where('path', $storedPath)->exists()) {
             return;
         }
 
-        Storage::disk('local')->delete($storedPath);
+        Storage::disk($disk)->delete($storedPath);
     }
 
     public static function configure(Schema $schema): Schema
@@ -129,7 +130,7 @@ class ArtworkImportForm
                     ->schema([
                         FileUpload::make('path')
                             ->label(__('art::ui.fields.path'))
-                            ->disk('local')
+                            ->disk(fn (): string => config()->string('filesystems.default', 'local'))
                             ->directory('artwork-imports/runs')
                             ->storeFileNamesIn('uploaded_file_name')
                             ->preventFilePathTampering()

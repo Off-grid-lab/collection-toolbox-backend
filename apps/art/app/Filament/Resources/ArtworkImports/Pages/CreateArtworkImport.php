@@ -43,7 +43,7 @@ class CreateArtworkImport extends CreateRecord
                         ->schema([
                             FileUpload::make('path')
                                 ->label(__('art::ui.fields.path'))
-                                ->disk('local')
+                                ->disk(fn (): string => config()->string('filesystems.default', 'local'))
                                 ->directory('artwork-imports/runs')
                                 ->storeFileNamesIn('file_name')
                                 ->preventFilePathTampering()
@@ -183,7 +183,7 @@ class CreateArtworkImport extends CreateRecord
 
         if ($path instanceof UploadedFile) {
             $rawFileName = $path->getClientOriginalName() ?: $rawFileName;
-            $path = $path->store('artwork-imports/runs', 'local');
+            $path = $path->store('artwork-imports/runs');
             $storedPath = \is_string($path) ? $path : null;
         } elseif (\is_string($path) && \str_starts_with($path, 'artwork-imports/runs/')) {
             $storedPath = $path;
@@ -199,7 +199,6 @@ class CreateArtworkImport extends CreateRecord
             $run = $importer->createRun(
                 path: (string) $path,
                 originalFileName: $fileName,
-                disk: 'local',
                 deleteMissing: (bool) ($data['delete_missing'] ?? false),
             );
         } catch (Throwable $e) {

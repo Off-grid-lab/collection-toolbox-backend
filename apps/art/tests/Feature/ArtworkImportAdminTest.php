@@ -596,6 +596,33 @@ test('edit action rejects client-supplied string file paths via preventFilePathT
     expect($import->runs()->count())->toBe(0);
 });
 
+test('artwork import uses configured default filesystem disk instead of hardcoded local', function () {
+    config()->set('filesystems.default', 's3');
+    Storage::fake('s3');
+    Queue::fake();
+
+    $validCsv = \implode(',', [
+        'inventární číslo', 'autor', 'název', 'datace', 'rozměry', 'druh', 'materiál',
+        'technika', 'způsob akvizice', 'rok akvizice', 'lokace', 'sbírka ', 'od', 'do',
+    ])."\nF-S3,autor,S3 Artwork,,,pozitiv,papír,fotografie,,,Lidice,Coll,,\n";
+
+    $import = ArtworkImport::create([
+        'file_name' => 's3-import.csv',
+    ]);
+
+    Livewire::test(ViewArtworkImport::class, ['record' => $import->getKey()])
+        ->callAction(EditAction::class, [
+            'path' => UploadedFile::fake()->createWithContent('s3-import.csv', $validCsv),
+        ])
+        ->assertHasNoActionErrors();
+
+    $run = $import->fresh()->latestRun;
+
+    expect($run)->not->toBeNull()
+        ->and($run->disk)->toBe('s3')
+        ->and(Storage::disk('s3')->exists($run->path))->toBeTrue();
+});
+
 test('run now action shows danger notification when CSV file is missing and refreshes latestRun when queued', function () {
     Storage::fake('local');
     Queue::fake();

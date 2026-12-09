@@ -10,6 +10,7 @@
         "laravel/octane": "^2.13",
         "laravel/scout": "^10.24",
         "laravel/tinker": "^3.0",
+        "league/flysystem-aws-s3-v3": "^3.0",
         "metafori/core": "*",
         "metafori/monitoring": "*",
         "metafori/opensearch": "*",

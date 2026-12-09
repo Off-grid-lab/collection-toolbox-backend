@@ -9,8 +9,10 @@ use Metafori\Art\Exceptions\UnreadableImportSource;
 
 class CsvReader
 {
-    public function open(mixed $source, string $disk = 'local'): CsvStream
+    public function open(mixed $source, ?string $disk = null): CsvStream
     {
+        $disk ??= config()->string('filesystems.default', 'local');
+
         if (\is_array($source)) {
             $source = \count($source) > 0 ? \reset($source) : null;
         }
@@ -29,8 +31,8 @@ class CsvReader
             }
         }
 
-        if (\is_string($source)) {
-            $stream = $this->openPath($source, $disk);
+        if (\is_string($source) && Storage::disk($disk)->exists($source)) {
+            $stream = Storage::disk($disk)->readStream($source);
 
             if (\is_resource($stream)) {
                 return new CsvStream($stream);
@@ -38,25 +40,5 @@ class CsvReader
         }
 
         throw new UnreadableImportSource('Unable to open the import source.');
-    }
-
-    /**
-     * @return resource|false
-     */
-    private function openPath(string $path, string $disk): mixed
-    {
-        if (! Storage::disk($disk)->exists($path)) {
-            $temporaryDisk = config('livewire.temporary_file_upload.disk', 'local');
-
-            if (Storage::disk($temporaryDisk)->exists($path)) {
-                $disk = $temporaryDisk;
-            }
-        }
-
-        if (Storage::disk($disk)->exists($path)) {
-            return Storage::disk($disk)->readStream($path);
-        }
-
-        return false;
     }
 }

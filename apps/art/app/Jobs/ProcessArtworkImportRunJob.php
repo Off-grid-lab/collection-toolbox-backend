@@ -2,7 +2,6 @@
 
 namespace Metafori\Art\Jobs;
 
-use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Cache\LockTimeoutException;
@@ -31,18 +30,15 @@ class ProcessArtworkImportRunJob implements ShouldBeUnique, ShouldQueue
 
     public int $uniqueFor = 7500;
 
-    private CarbonImmutable $retryDeadline;
-
     public function __construct(
         public int|string $runId,
     ) {
-        $this->retryDeadline = CarbonImmutable::now()->addDay();
         $this->onConnection(config()->string('queue.long_running_connection'));
     }
 
     public function retryUntil(): DateTimeInterface
     {
-        return $this->retryDeadline;
+        return now()->addHours(3);
     }
 
     public function uniqueId(): string

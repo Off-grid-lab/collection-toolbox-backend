@@ -22,6 +22,7 @@ use Metafori\Art\Contracts\ArtworkImporter;
 use Metafori\Art\Filament\Resources\ArtworkImports\ArtworkImportResource;
 use Metafori\Art\Jobs\ProcessArtworkImportRunJob;
 use Metafori\Art\Models\ArtworkImport;
+use Metafori\Art\Models\ArtworkImportRun;
 use Throwable;
 
 class CreateArtworkImport extends CreateRecord
@@ -202,7 +203,7 @@ class CreateArtworkImport extends CreateRecord
                 deleteMissing: (bool) ($data['delete_missing'] ?? false),
             );
         } catch (Throwable $e) {
-            if ($storedPath !== null) {
+            if ($storedPath !== null && ! ArtworkImportRun::query()->where('disk', 'local')->where('path', $storedPath)->exists()) {
                 Storage::disk('local')->delete($storedPath);
             }
 

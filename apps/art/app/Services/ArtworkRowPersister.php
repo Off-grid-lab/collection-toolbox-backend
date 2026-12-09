@@ -27,9 +27,9 @@ class ArtworkRowPersister
             $this->collectionIds = [];
         }
 
-        $resolvedCollections = [];
+        $collectionSyncData = $this->resolveCollectionSyncData($row['collections'], $locale);
 
-        $isNew = (new Artwork)->getConnection()->transaction(function () use ($row, $run, $locale, &$resolvedCollections): bool {
+        return (new Artwork)->getConnection()->transaction(function () use ($row, $run, $locale, $collectionSyncData): bool {
             $artwork = Artwork::query()->where('slug', $row['slug'])->lockForUpdate()->first()
                 ?? new Artwork(['slug' => $row['slug']]);
 
@@ -65,16 +65,10 @@ class ArtworkRowPersister
             $artwork->save();
 
             $this->syncAuthors($artwork, $row['authors']);
-            $resolvedCollections = $this->syncCollections($artwork, $row['collections'], $locale);
+            $artwork->collections()->sync($collectionSyncData);
 
             return $isNew;
         });
-
-        foreach ($resolvedCollections as $title => $collectionId) {
-            $this->collectionIds[$locale][$title] = $collectionId;
-        }
-
-        return $isNew;
     }
 
     /** @param list<string> $labels */
@@ -103,22 +97,17 @@ class ArtworkRowPersister
 
     /**
      * @param  list<string>  $titles
-     * @return array<string, int>
+     * @return array<int, array{sort_order: int}>
      */
-    private function syncCollections(Artwork $artwork, array $titles, string $locale): array
+    private function resolveCollectionSyncData(array $titles, string $locale): array
     {
         $collectionIds = [];
-        $resolved = [];
 
         foreach (\array_values(\array_unique($titles)) as $sortOrder => $title) {
-            $collectionId = $this->resolveCollectionId($locale, $title);
-            $resolved[$title] = $collectionId;
-            $collectionIds[$collectionId] = ['sort_order' => $sortOrder];
+            $collectionIds[$this->resolveCollectionId($locale, $title)] = ['sort_order' => $sortOrder];
         }
 
-        $artwork->collections()->sync($collectionIds);
-
-        return $resolved;
+        return $collectionIds;
     }
 
     private function resolveCollectionId(string $locale, string $title): int
@@ -130,10 +119,10 @@ class ArtworkRowPersister
         $existingId = Collection::query()->where('title->'.$locale, $title)->value('id');
 
         if ($existingId !== null) {
-            return (int) $existingId;
+            return $this->collectionIds[$locale][$title] = (int) $existingId;
         }
 
-        return Cache::lock('artwork-import-collection:'.\md5($locale."\0".$title), 10)
+        $collectionId = Cache::lock('artwork-import-collection:'.\md5($locale."\0".$title), 10)
             ->block(5, function () use ($locale, $title): int {
                 $existingId = Collection::query()->where('title->'.$locale, $title)->value('id');
 
@@ -153,5 +142,7 @@ class ArtworkRowPersister
                     throw $exception;
                 }
             });
+
+        return $this->collectionIds[$locale][$title] = $collectionId;
     }
 }

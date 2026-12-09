@@ -897,7 +897,9 @@ test('ProcessArtworkImportRunJob force-releases lock on timeout failure and uses
         ->and(config('queue.connections.redis.retry_after'))->toBe(90)
         ->and(config('queue.connections.beanstalkd.retry_after'))->toBe(90)
         ->and(config('queue.connections.database-long.retry_after'))->toBe(7500)
+        ->and(config('queue.connections.database-long.queue'))->toBe('long')
         ->and(config('queue.connections.redis-long.retry_after'))->toBe(7500)
+        ->and(config('queue.connections.redis-long.queue'))->toBe('long')
         ->and($dbJob->connection)->toBe('database-long');
 });
 

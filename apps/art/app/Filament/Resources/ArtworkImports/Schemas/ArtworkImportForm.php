@@ -16,6 +16,7 @@ use Illuminate\Validation\ValidationException;
 use Metafori\Art\Contracts\ArtworkImporter;
 use Metafori\Art\Jobs\ProcessArtworkImportRunJob;
 use Metafori\Art\Models\ArtworkImport;
+use Metafori\Art\Models\ArtworkImportRun;
 use Throwable;
 
 class ArtworkImportForm
@@ -59,9 +60,7 @@ class ArtworkImportForm
             : ($record->file_name ?: ($path ? \pathinfo((string) $path, PATHINFO_BASENAME) : 'import.csv'));
 
         if ($fileName !== $record->file_name && ArtworkImport::query()->where('file_name', $fileName)->where('id', '!=', $record->getKey())->exists()) {
-            if ($storedPath !== null) {
-                Storage::disk('local')->delete($storedPath);
-            }
+            self::deleteUnownedStoredFile($storedPath);
 
             throw ValidationException::withMessages([
                 'path' => __('art::ui.validation.import_file_name_already_exists', ['filename' => $fileName]),
@@ -93,9 +92,7 @@ class ArtworkImportForm
                     ->success()
                     ->send();
             } catch (Throwable $e) {
-                if ($storedPath !== null) {
-                    Storage::disk('local')->delete($storedPath);
-                }
+                self::deleteUnownedStoredFile($storedPath);
 
                 throw ValidationException::withMessages([
                     'path' => $e->getMessage(),
@@ -108,6 +105,19 @@ class ArtworkImportForm
         }
 
         return $record;
+    }
+
+    private static function deleteUnownedStoredFile(?string $storedPath): void
+    {
+        if ($storedPath === null) {
+            return;
+        }
+
+        if (ArtworkImportRun::query()->where('disk', 'local')->where('path', $storedPath)->exists()) {
+            return;
+        }
+
+        Storage::disk('local')->delete($storedPath);
     }
 
     public static function configure(Schema $schema): Schema

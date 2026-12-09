@@ -548,6 +548,33 @@ test('failed update cleans up uploaded string path under artwork-imports/runs', 
     expect(Storage::disk('local')->exists($path))->toBeFalse();
 });
 
+test('failed update does not delete a CSV path already owned by an existing import run', function () {
+    Storage::fake('local');
+    $ownedPath = 'artwork-imports/runs/owned-by-other-run.csv';
+    Storage::disk('local')->put($ownedPath, "wrong,headers\n1,2\n");
+
+    $otherImport = ArtworkImport::create([
+        'file_name' => 'other.csv',
+    ]);
+    $otherImport->runs()->create([
+        'file_name' => 'other.csv',
+        'path' => $ownedPath,
+        'disk' => 'local',
+        'status' => ArtworkImportRunStatus::Completed,
+    ]);
+
+    $import = ArtworkImport::create([
+        'file_name' => 'current.csv',
+    ]);
+
+    expect(fn () => ArtworkImportForm::handleUpdate($import, [
+        'path' => $ownedPath,
+        'uploaded_file_name' => 'other.csv',
+    ]))->toThrow(ValidationException::class);
+
+    expect(Storage::disk('local')->exists($ownedPath))->toBeTrue();
+});
+
 test('run now action shows danger notification when CSV file is missing and refreshes latestRun when queued', function () {
     Storage::fake('local');
     Queue::fake();

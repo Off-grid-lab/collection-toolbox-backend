@@ -15,7 +15,11 @@ return [
 
     'default' => env('QUEUE_CONNECTION', 'database'),
 
-    'long_running_connection' => env('QUEUE_LONG_RUNNING_CONNECTION', 'database-long'),
+    'long_running_connection' => env('QUEUE_LONG_RUNNING_CONNECTION', match (env('QUEUE_CONNECTION', 'database')) {
+        'database' => 'database-long',
+        'redis' => 'redis-long',
+        default => env('QUEUE_CONNECTION', 'database'),
+    }),
 
     /*
     |--------------------------------------------------------------------------
@@ -50,7 +54,7 @@ return [
             'driver' => 'database',
             'connection' => env('DB_QUEUE_CONNECTION'),
             'table' => env('DB_QUEUE_TABLE', 'jobs'),
-            'queue' => env('DB_LONG_QUEUE', env('DB_QUEUE', 'default')),
+            'queue' => env('DB_LONG_QUEUE', 'long'),
             'retry_after' => (int) env('DB_LONG_QUEUE_RETRY_AFTER', 7500),
             'after_commit' => false,
         ],
@@ -87,7 +91,7 @@ return [
         'redis-long' => [
             'driver' => 'redis',
             'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
-            'queue' => env('REDIS_LONG_QUEUE', env('REDIS_QUEUE', 'default')),
+            'queue' => env('REDIS_LONG_QUEUE', 'long'),
             'retry_after' => (int) env('REDIS_LONG_QUEUE_RETRY_AFTER', 7500),
             'block_for' => null,
             'after_commit' => false,

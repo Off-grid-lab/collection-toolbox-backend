@@ -16,13 +16,12 @@ use Filament\Schemas\Components\Wizard\Step;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Metafori\Art\Contracts\ArtworkImporter;
 use Metafori\Art\Filament\Resources\ArtworkImports\ArtworkImportResource;
+use Metafori\Art\Filament\Resources\ArtworkImports\Schemas\ArtworkImportForm;
 use Metafori\Art\Jobs\ProcessArtworkImportRunJob;
 use Metafori\Art\Models\ArtworkImport;
-use Metafori\Art\Models\ArtworkImportRun;
 use Throwable;
 
 class CreateArtworkImport extends CreateRecord
@@ -47,6 +46,7 @@ class CreateArtworkImport extends CreateRecord
                                 ->disk('local')
                                 ->directory('artwork-imports/runs')
                                 ->storeFileNamesIn('file_name')
+                                ->preventFilePathTampering()
                                 ->acceptedFileTypes(['text/csv', 'text/plain', 'application/csv', 'application/vnd.ms-excel'])
                                 ->maxSize(50 * 1024)
                                 ->required()
@@ -203,9 +203,7 @@ class CreateArtworkImport extends CreateRecord
                 deleteMissing: (bool) ($data['delete_missing'] ?? false),
             );
         } catch (Throwable $e) {
-            if ($storedPath !== null && ! ArtworkImportRun::query()->where('disk', 'local')->where('path', $storedPath)->exists()) {
-                Storage::disk('local')->delete($storedPath);
-            }
+            ArtworkImportForm::deleteUnownedStoredFile($storedPath);
 
             throw ValidationException::withMessages([
                 'data.path' => $e->getMessage(),

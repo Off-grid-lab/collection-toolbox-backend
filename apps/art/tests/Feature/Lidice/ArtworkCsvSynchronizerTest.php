@@ -24,6 +24,7 @@ use Metafori\Art\Lidice\Services\ArtworkCsvSynchronizer;
 use Metafori\Art\Models\Artwork;
 use Metafori\Art\Models\ArtworkAuthor;
 use Metafori\Art\Models\ArtworkImport;
+use Metafori\Art\Models\Collection;
 use Metafori\Art\Support\TranslatableMessage;
 use Metafori\Core\Enums\DatePrecision;
 use Metafori\Core\Models\Person;
@@ -901,6 +902,23 @@ test('ProcessArtworkImportRunJob force-releases lock on timeout failure and uses
         ->and(config('queue.connections.redis-long.retry_after'))->toBe(7500)
         ->and(config('queue.connections.redis-long.queue'))->toBe('long')
         ->and($dbJob->connection)->toBe('database-long');
+});
+
+test('ownership collision does not create orphaned collection rows', function () {
+    $firstImport = createArtworkImport([
+        artworkCsvRow(['inventární číslo' => 'F-OWNED', 'sbírka ' => 'Original Collection']),
+    ], fileName: 'first.csv');
+
+    app(ArtworkCsvSynchronizer::class)->apply($firstImport);
+
+    $secondImport = createArtworkImport([
+        artworkCsvRow(['inventární číslo' => 'F-OWNED', 'sbírka ' => 'Orphaned Collection']),
+    ], fileName: 'second.csv');
+
+    $result = app(ArtworkCsvSynchronizer::class)->apply($secondImport);
+
+    expect($result)->toMatchArray(['rows' => 1, 'created' => 0, 'updated' => 0, 'failed' => 1])
+        ->and(Collection::query()->where('title->cs', 'Orphaned Collection')->exists())->toBeFalse();
 });
 
 /** @param array<string, string> $overrides @return array<string, string> */

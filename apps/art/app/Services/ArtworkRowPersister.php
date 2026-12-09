@@ -27,23 +27,21 @@ class ArtworkRowPersister
             $this->collectionIds = [];
         }
 
+        if ($row['collections'] !== []) {
+            $existingArtwork = Artwork::query()->where('slug', $row['slug'])->first(['id', 'artwork_import_id']);
+
+            if ($existingArtwork !== null) {
+                $this->assertOwnership($existingArtwork, $run, $row['identifier']);
+            }
+        }
+
         $collectionSyncData = $this->resolveCollectionSyncData($row['collections'], $locale);
 
         return (new Artwork)->getConnection()->transaction(function () use ($row, $run, $locale, $collectionSyncData): bool {
             $artwork = Artwork::query()->where('slug', $row['slug'])->lockForUpdate()->first()
                 ?? new Artwork(['slug' => $row['slug']]);
 
-            if ($artwork->artwork_import_id !== null && $artwork->artwork_import_id !== $run->artwork_import_id) {
-                $artwork->loadMissing('artworkImport');
-
-                throw new ArtworkImportRowException(
-                    new TranslatableMessage('art::ui.validation.identifier_already_belongs_to_other_import', [
-                        'identifier' => $row['identifier'],
-                        'import' => $artwork->artworkImport->file_name ?? new TranslatableMessage('art::ui.validation.another_import'),
-                    ]),
-                    $artwork->id,
-                );
-            }
+            $this->assertOwnership($artwork, $run, $row['identifier']);
 
             $isNew = ! $artwork->exists;
             $artwork->identifier = $row['identifier'];
@@ -144,5 +142,20 @@ class ArtworkRowPersister
             });
 
         return $this->collectionIds[$locale][$title] = $collectionId;
+    }
+
+    private function assertOwnership(Artwork $artwork, ArtworkImportRun $run, string $identifier): void
+    {
+        if ($artwork->artwork_import_id !== null && $artwork->artwork_import_id !== $run->artwork_import_id) {
+            $artwork->loadMissing('artworkImport');
+
+            throw new ArtworkImportRowException(
+                new TranslatableMessage('art::ui.validation.identifier_already_belongs_to_other_import', [
+                    'identifier' => $identifier,
+                    'import' => $artwork->artworkImport->file_name ?? new TranslatableMessage('art::ui.validation.another_import'),
+                ]),
+                $artwork->id,
+            );
+        }
     }
 }

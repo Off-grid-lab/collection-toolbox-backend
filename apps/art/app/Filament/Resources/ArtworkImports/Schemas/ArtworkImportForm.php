@@ -107,7 +107,7 @@ class ArtworkImportForm
         return $record;
     }
 
-    private static function deleteUnownedStoredFile(?string $storedPath): void
+    public static function deleteUnownedStoredFile(?string $storedPath): void
     {
         if ($storedPath === null) {
             return;
@@ -132,6 +132,7 @@ class ArtworkImportForm
                             ->disk('local')
                             ->directory('artwork-imports/runs')
                             ->storeFileNamesIn('uploaded_file_name')
+                            ->preventFilePathTampering()
                             ->acceptedFileTypes(['text/csv', 'text/plain', 'application/csv', 'application/vnd.ms-excel'])
                             ->maxSize(50 * 1024)
                             ->nullable()

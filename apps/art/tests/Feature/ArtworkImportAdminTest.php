@@ -575,6 +575,27 @@ test('failed update does not delete a CSV path already owned by an existing impo
     expect(Storage::disk('local')->exists($ownedPath))->toBeTrue();
 });
 
+test('edit action rejects client-supplied string file paths via preventFilePathTampering', function () {
+    Storage::fake('local');
+    $validCsv = \implode(',', [
+        'inventární číslo', 'autor', 'název', 'datace', 'rozměry', 'druh', 'materiál',
+        'technika', 'způsob akvizice', 'rok akvizice', 'lokace', 'sbírka ', 'od', 'do',
+    ])."\nF-TAMPER,autor,Tampered,,,pozitiv,papír,fotografie,,,Lidice,Coll,,\n";
+    Storage::disk('local')->put('artwork-imports/runs/existing.csv', $validCsv);
+
+    $import = ArtworkImport::create([
+        'file_name' => 'current.csv',
+    ]);
+
+    Livewire::test(ViewArtworkImport::class, ['record' => $import->getKey()])
+        ->callAction(EditAction::class, [
+            'path' => ['tampered-key' => 'artwork-imports/runs/existing.csv'],
+        ])
+        ->assertHasActionErrors(['path']);
+
+    expect($import->runs()->count())->toBe(0);
+});
+
 test('run now action shows danger notification when CSV file is missing and refreshes latestRun when queued', function () {
     Storage::fake('local');
     Queue::fake();

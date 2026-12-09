@@ -6,6 +6,8 @@ use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Queue\Job;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
@@ -712,6 +714,191 @@ test('preserves manually linked person-only authors when CSV autor column is emp
     expect($result)->toMatchArray(['updated' => 1, 'failed' => 0])
         ->and(ArtworkAuthor::find($personAuthor->id))->not->toBeNull()
         ->and(ArtworkAuthor::find($labelAuthor->id))->toBeNull();
+});
+
+test('deduplicates mapped enum values when synonyms appear in the same cell', function () {
+    $import = createArtworkImport([
+        artworkCsvRow([
+            'inventární číslo' => 'F-DEDUP',
+            'druh' => 'fotografie; pozitiv',
+            'materiál' => 'papír; papír',
+            'technika' => 'fotografie; fotografie',
+        ]),
+    ]);
+
+    $result = app(ArtworkCsvSynchronizer::class)->apply($import);
+    $artwork = Artwork::query()->where('identifier', 'F-DEDUP')->firstOrFail();
+
+    expect($result)->toMatchArray(['created' => 1, 'failed' => 0])
+        ->and($artwork->work_types->all())->toBe([WorkType::Photograph])
+        ->and($artwork->mediums->all())->toBe([Medium::Paper])
+        ->and($artwork->techniques->all())->toBe([Technique::Photography]);
+});
+
+test('preserves zero depth in dimensions and accepts š. width abbreviation', function () {
+    $import = createArtworkImport([
+        artworkCsvRow([
+            'inventární číslo' => 'F-ZERO-DEPTH',
+            'rozměry' => '68 x 90 x 0 cm',
+        ]),
+        artworkCsvRow([
+            'inventární číslo' => 'F-WIDTH-DOT',
+            'rozměry' => 'š.=42,5 cm',
+        ]),
+    ]);
+
+    $result = app(ArtworkCsvSynchronizer::class)->apply($import);
+    $zeroDepth = Artwork::query()->where('identifier', 'F-ZERO-DEPTH')->firstOrFail();
+    $widthDot = Artwork::query()->where('identifier', 'F-WIDTH-DOT')->firstOrFail();
+
+    expect($result)->toMatchArray(['created' => 2, 'failed' => 0])
+        ->and($zeroDepth->measurements)->toHaveCount(3)
+        ->and($zeroDepth->measurements[2]->type)->toBe(MeasurementType::Depth)
+        ->and($zeroDepth->measurements[2]->value)->toBe(0.0)
+        ->and($zeroDepth->measurements[2]->unit)->toBe(MeasurementUnit::Cm)
+        ->and($widthDot->measurements)->toHaveCount(1)
+        ->and($widthDot->measurements[0]->type)->toBe(MeasurementType::Width)
+        ->and($widthDot->measurements[0]->value)->toBe(42.5);
+});
+
+test('truncates oversized identifiers when recording row errors without aborting the run', function () {
+    $longIdentifier = \str_repeat('A', 300);
+    $import = createArtworkImport([
+        artworkCsvRow(['inventární číslo' => $longIdentifier, 'materiál' => 'unknown-material']),
+        artworkCsvRow(['inventární číslo' => 'F-AFTER-LONG']),
+    ]);
+
+    $result = app(ArtworkCsvSynchronizer::class)->apply($import);
+    $error = $import->latestRun->fresh()->errors()->firstOrFail();
+
+    expect($result)->toMatchArray(['rows' => 2, 'created' => 1, 'failed' => 1])
+        ->and($import->latestRun->fresh()->status)->toBe(ArtworkImportRunStatus::CompletedWithErrors)
+        ->and(\mb_strlen((string) $error->identifier))->toBe(255)
+        ->and(Artwork::query()->where('identifier', 'F-AFTER-LONG')->exists())->toBeTrue();
+});
+
+test('reports physical CSV row numbers even when blank rows precede an invalid row', function () {
+    $csv = \implode(',', \array_keys(artworkCsvRow()))."\n"
+        .\implode(',', \array_values(artworkCsvRow(['inventární číslo' => 'F-ROW-2'])))."\n"
+        ."\n"
+        .",,,,,,,,,,,,,\n"
+        .\implode(',', \array_values(artworkCsvRow(['inventární číslo' => 'F-ROW-5', 'materiál' => 'unknown-material'])))."\n";
+
+    $path = 'artwork-imports/runs/blank-lines.csv';
+    Storage::disk('local')->put($path, $csv);
+
+    $synchronizer = app(ArtworkCsvSynchronizer::class);
+    $run = $synchronizer->createRun($path, 'blank-lines.csv');
+    $result = $synchronizer->applyRun($run);
+
+    expect($result)->toMatchArray(['rows' => 2, 'created' => 1, 'failed' => 1])
+        ->and($run->fresh()->errors()->firstOrFail()->row)->toBe(5);
+});
+
+test('does not delete stored CSV files when artwork import deletion is aborted', function () {
+    $import = createArtworkImport([artworkCsvRow()]);
+    $path = $import->latestRun->path;
+
+    ArtworkImport::deleting(fn (): bool => false);
+
+    try {
+        expect($import->delete())->toBeFalse()
+            ->and(Storage::disk('local')->exists($path))->toBeTrue();
+    } finally {
+        ArtworkImport::flushEventListeners();
+        ArtworkImport::clearBootedModels();
+    }
+});
+
+test('fires ArtworkAuthor deleted events when CSV authors are removed on re-import', function () {
+    $import = createArtworkImport([
+        artworkCsvRow(['inventární číslo' => 'F-OBS', 'autor' => 'Author One; Author Two']),
+    ]);
+
+    $synchronizer = app(ArtworkCsvSynchronizer::class);
+    $synchronizer->apply($import);
+
+    $deletedLabels = [];
+    Event::listen('eloquent.deleted: '.ArtworkAuthor::class, function (ArtworkAuthor $author) use (&$deletedLabels): void {
+        $deletedLabels[] = $author->label;
+    });
+
+    $v2Path = 'artwork-imports/runs/v2-obs.csv';
+    Storage::disk('local')->put($v2Path, artworkCsv([
+        artworkCsvRow(['inventární číslo' => 'F-OBS', 'autor' => 'Author One']),
+    ]));
+    $run2 = $synchronizer->createRun($v2Path, $import->file_name, import: $import);
+    $synchronizer->applyRun($run2);
+
+    expect($deletedLabels)->toBe(['Author Two']);
+});
+
+test('caches collection lookups within an import run instead of querying per row', function () {
+    $import = createArtworkImport([
+        artworkCsvRow(['inventární číslo' => 'F-C1', 'sbírka ' => 'Shared Collection']),
+        artworkCsvRow(['inventární číslo' => 'F-C2', 'sbírka ' => 'Shared Collection']),
+        artworkCsvRow(['inventární číslo' => 'F-C3', 'sbírka ' => 'Shared Collection']),
+    ]);
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    $result = app(ArtworkCsvSynchronizer::class)->apply($import);
+
+    $collectionTitleLookups = \array_filter(
+        DB::getQueryLog(),
+        fn (array $query): bool => \str_contains($query['query'], 'from "collections"') && \str_contains($query['query'], 'title'),
+    );
+
+    DB::disableQueryLog();
+
+    expect($result)->toMatchArray(['created' => 3, 'failed' => 0])
+        ->and(\count($collectionTitleLookups))->toBeLessThanOrEqual(2);
+});
+
+test('TranslatableMessage safely handles translation group keys and untrusted art:: parameter values', function () {
+    $message = new TranslatableMessage('art::ui.validation.unknown_value_in_column', [
+        'value' => 'art::ui.fields',
+        'column' => 'materiál',
+    ]);
+
+    $nested = new TranslatableMessage('art::ui.validation.identifier_already_belongs_to_other_import', [
+        'identifier' => 'F-1',
+        'import' => new TranslatableMessage('art::ui.validation.another_import'),
+    ]);
+
+    expect(TranslatableMessage::translate($message->toJson(), 'en'))->toContain('art::ui.fields')
+        ->and(TranslatableMessage::translate('art::ui.fields', 'en'))->toBe('art::ui.fields')
+        ->and(TranslatableMessage::translate('validation', 'en'))->toBe('validation')
+        ->and(TranslatableMessage::translate($nested->toJson(), 'en'))->toContain(__('art::ui.validation.another_import', [], 'en'));
+});
+
+test('ProcessArtworkImportRunJob force-releases lock on timeout failure and uses dedicated long-running connection', function () {
+    $import = createArtworkImport([artworkCsvRow()]);
+    $run = $import->latestRun;
+    $run->update(['status' => ArtworkImportRunStatus::Running]);
+
+    $lock = Cache::lock('artwork-import:'.$import->id, 7500);
+    expect($lock->get())->toBeTrue();
+
+    $job = new ProcessArtworkImportRunJob($run->id);
+    $job->failed(new RuntimeException('Job timed out'));
+
+    expect($run->fresh()->status)->toBe(ArtworkImportRunStatus::Failed);
+
+    $reacquired = Cache::lock('artwork-import:'.$import->id, 7500);
+    expect($reacquired->get())->toBeTrue();
+    $reacquired->release();
+
+    config()->set('queue.long_running_connection', 'database-long');
+    $dbJob = new ProcessArtworkImportRunJob($run->id);
+
+    expect(config('queue.connections.database.retry_after'))->toBe(90)
+        ->and(config('queue.connections.redis.retry_after'))->toBe(90)
+        ->and(config('queue.connections.beanstalkd.retry_after'))->toBe(90)
+        ->and(config('queue.connections.database-long.retry_after'))->toBe(7500)
+        ->and(config('queue.connections.redis-long.retry_after'))->toBe(7500)
+        ->and($dbJob->connection)->toBe('database-long');
 });
 
 /** @param array<string, string> $overrides @return array<string, string> */

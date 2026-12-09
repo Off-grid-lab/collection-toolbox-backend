@@ -57,6 +57,6 @@ class CsvReader
             return Storage::disk($disk)->readStream($path);
         }
 
-        return \is_file($path) ? \fopen($path, 'r') : false;
+        return false;
     }
 }

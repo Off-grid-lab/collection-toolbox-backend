@@ -16,7 +16,7 @@ return new class extends Migration
             $table->foreignId('artwork_import_run_id')->constrained('artwork_import_runs')->cascadeOnDelete();
             $table->unsignedInteger('row')->nullable();
             $table->string('identifier')->nullable();
-            $table->foreignId('artwork_id')->nullable()->constrained('artworks')->nullOnDelete();
+            $table->foreignId('artwork_id')->nullable()->index()->constrained('artworks')->nullOnDelete();
             $table->text('message');
             $table->timestamps();
 

@@ -122,7 +122,7 @@ class RunsRelationManager extends RelationManager
                             ->schema([
                                 Livewire::make(RunErrorsTable::class, fn (ArtworkImportRun $record): array => [
                                     'record' => $record,
-                                ]),
+                                ])->key(fn (ArtworkImportRun $record): string => 'run-errors-'.$record->getKey()),
                             ])
                             ->visible(fn (ArtworkImportRun $record): bool => $record->errors()->exists()),
                     ])

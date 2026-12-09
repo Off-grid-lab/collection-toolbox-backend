@@ -50,6 +50,8 @@ class ArtworkImportForm
             $rawUploadedName = $path->getClientOriginalName() ?: $rawUploadedName;
             $path = $path->store('artwork-imports/runs', 'local');
             $storedPath = \is_string($path) ? $path : null;
+        } elseif (\is_string($path) && \str_starts_with($path, 'artwork-imports/runs/')) {
+            $storedPath = $path;
         }
 
         $fileName = \is_string($rawUploadedName) && $rawUploadedName !== ''

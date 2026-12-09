@@ -172,17 +172,20 @@ class CreateArtworkImport extends CreateRecord
             $path = \reset($path);
         }
 
-        $storedPath = null;
-
-        if ($path instanceof UploadedFile) {
-            $path = $path->store('artwork-imports/runs', 'local');
-            $storedPath = \is_string($path) ? $path : null;
-        }
-
         $rawFileName = $data['file_name'] ?? null;
 
         if (\is_array($rawFileName)) {
             $rawFileName = \reset($rawFileName);
+        }
+
+        $storedPath = null;
+
+        if ($path instanceof UploadedFile) {
+            $rawFileName = $path->getClientOriginalName() ?: $rawFileName;
+            $path = $path->store('artwork-imports/runs', 'local');
+            $storedPath = \is_string($path) ? $path : null;
+        } elseif (\is_string($path) && \str_starts_with($path, 'artwork-imports/runs/')) {
+            $storedPath = $path;
         }
 
         $fileName = \is_string($rawFileName) && $rawFileName !== ''

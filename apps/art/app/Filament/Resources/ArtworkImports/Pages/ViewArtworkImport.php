@@ -13,6 +13,7 @@ use Metafori\Art\Filament\Resources\ArtworkImports\ArtworkImportResource;
 use Metafori\Art\Filament\Resources\ArtworkImports\Schemas\ArtworkImportForm;
 use Metafori\Art\Jobs\ProcessArtworkImportRunJob;
 use Metafori\Art\Models\ArtworkImport;
+use Throwable;
 
 class ViewArtworkImport extends ViewRecord
 {
@@ -38,14 +39,26 @@ class ViewArtworkImport extends ViewRecord
                     }
 
                     $importer = app(ArtworkImporter::class);
-                    $run = $importer->createRun(
-                        path: $latestRun->path,
-                        originalFileName: $record->file_name,
-                        disk: $latestRun->disk,
-                        deleteMissing: (bool) $record->delete_missing,
-                        import: $record,
-                    );
+
+                    try {
+                        $run = $importer->createRun(
+                            path: $latestRun->path,
+                            originalFileName: $record->file_name,
+                            disk: $latestRun->disk,
+                            deleteMissing: (bool) $record->delete_missing,
+                            import: $record,
+                        );
+                    } catch (Throwable $e) {
+                        Notification::make()
+                            ->title($e->getMessage())
+                            ->danger()
+                            ->send();
+
+                        return;
+                    }
+
                     ProcessArtworkImportRunJob::dispatch($run->id)->afterCommit();
+                    $record->unsetRelation('latestRun');
 
                     Notification::make()
                         ->title(__('art::ui.notifications.run_queued'))

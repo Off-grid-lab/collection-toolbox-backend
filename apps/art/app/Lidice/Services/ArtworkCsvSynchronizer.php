@@ -144,6 +144,8 @@ class ArtworkCsvSynchronizer implements ArtworkImporter
 
             while (($values = $csv->readRow()) !== false) {
                 if (\array_filter($values, fn (?string $value): bool => \trim((string) $value) !== '') === []) {
+                    $progress->skipRow();
+
                     continue;
                 }
 

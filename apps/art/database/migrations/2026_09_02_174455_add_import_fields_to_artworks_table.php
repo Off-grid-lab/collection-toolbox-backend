@@ -13,6 +13,7 @@ return new class extends Migration
     {
         Schema::table('artworks', function (Blueprint $table) {
             $table->foreignId('artwork_import_id')->nullable()->constrained('artwork_imports')->nullOnDelete();
+            $table->index(['artwork_import_id', 'id']);
         });
     }
 
@@ -22,6 +23,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('artworks', function (Blueprint $table) {
+            $table->dropIndex(['artwork_import_id', 'id']);
             $table->dropConstrainedForeignId('artwork_import_id');
         });
     }

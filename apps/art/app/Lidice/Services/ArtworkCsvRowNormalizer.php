@@ -149,7 +149,7 @@ class ArtworkCsvRowNormalizer
             $mapped[] = $map[$key];
         }
 
-        return $mapped;
+        return \array_values(\array_unique($mapped));
     }
 
     /**
@@ -287,6 +287,7 @@ class ArtworkCsvRowNormalizer
             'v.' => MeasurementType::Height->value,
             'v-cm' => MeasurementType::Height->value,
             'š' => MeasurementType::Width->value,
+            'š.' => MeasurementType::Width->value,
             's' => MeasurementType::Width->value,
             's.' => MeasurementType::Width->value,
             'š-cm' => MeasurementType::Width->value,
@@ -336,7 +337,7 @@ class ArtworkCsvRowNormalizer
                     'type' => MeasurementType::Width->value,
                     ...$this->normalizeUnitValue($m[2], $rawUnit),
                 ];
-                if (! empty($m[3])) {
+                if (isset($m[3]) && $m[3] !== '') {
                     $measurements[] = [
                         'type' => MeasurementType::Depth->value,
                         ...$this->normalizeUnitValue($m[3], $rawUnit),

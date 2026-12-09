@@ -33,7 +33,7 @@ final class TranslatableMessage implements Arrayable, Jsonable, JsonSerializable
         }
 
         if (\is_array($value) && isset($value['key']) && \is_string($value['key'])) {
-            return new static($value['key'], (array) ($value['parameters'] ?? []));
+            return new static($value['key'], static::hydrateParameters((array) ($value['parameters'] ?? [])));
         }
 
         if (\is_string($value)) {
@@ -42,7 +42,7 @@ final class TranslatableMessage implements Arrayable, Jsonable, JsonSerializable
             if (\str_starts_with($trimmed, '{') && \str_ends_with($trimmed, '}')) {
                 $decoded = \json_decode($trimmed, true);
                 if (\is_array($decoded) && isset($decoded['key']) && \is_string($decoded['key'])) {
-                    return new static($decoded['key'], (array) ($decoded['parameters'] ?? []));
+                    return new static($decoded['key'], static::hydrateParameters((array) ($decoded['parameters'] ?? [])));
                 }
             }
 
@@ -67,21 +67,44 @@ final class TranslatableMessage implements Arrayable, Jsonable, JsonSerializable
         if ($parsed instanceof static) {
             $params = [];
             foreach ($parsed->parameters as $paramKey => $paramValue) {
-                if (\is_string($paramValue) && \str_starts_with($paramValue, 'art::')) {
-                    $params[$paramKey] = __($paramValue, [], $locale);
+                if ($paramValue instanceof static) {
+                    $params[$paramKey] = static::translate($paramValue, $locale);
                 } else {
                     $params[$paramKey] = $paramValue;
                 }
             }
 
-            return __($parsed->key, $params, $locale);
+            $translated = __($parsed->key, $params, $locale);
+
+            return \is_string($translated) ? $translated : $parsed->key;
         }
 
         if (Lang::has($parsed, $locale)) {
-            return __($parsed, [], $locale);
+            $translated = __($parsed, [], $locale);
+
+            return \is_string($translated) ? $translated : $parsed;
         }
 
         return $parsed;
+    }
+
+    /**
+     * @param  array<mixed>  $parameters
+     * @return array<string, mixed>
+     */
+    private static function hydrateParameters(array $parameters): array
+    {
+        $hydrated = [];
+
+        foreach ($parameters as $paramKey => $paramValue) {
+            if (\is_array($paramValue) && isset($paramValue['key']) && \is_string($paramValue['key'])) {
+                $hydrated[(string) $paramKey] = static::from($paramValue);
+            } else {
+                $hydrated[(string) $paramKey] = $paramValue;
+            }
+        }
+
+        return $hydrated;
     }
 
     public function trans(?string $locale = null): string
@@ -96,7 +119,10 @@ final class TranslatableMessage implements Arrayable, Jsonable, JsonSerializable
     {
         return [
             'key' => $this->key,
-            'parameters' => $this->parameters,
+            'parameters' => \array_map(
+                fn (mixed $value): mixed => $value instanceof self ? $value->toArray() : $value,
+                $this->parameters,
+            ),
         ];
     }
 

@@ -59,7 +59,7 @@ class ArtworkImportInfolist
                     ->schema([
                         Livewire::make(RunErrorsTable::class, fn (ArtworkImport $record): array => [
                             'record' => $record->latestRun,
-                        ]),
+                        ])->key(fn (ArtworkImport $record): string => 'latest-run-errors-'.($record->latestRun?->getKey() ?? 'none')),
                     ])
                     ->visible(fn (ArtworkImport $record): bool => (bool) $record->latestRun?->errors()->exists()),
             ]);

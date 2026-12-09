@@ -11,6 +11,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Cache;
 use Metafori\Art\Contracts\ArtworkImporter;
 use Metafori\Art\Enums\ArtworkImportRunStatus;
 use Metafori\Art\Models\ArtworkImportRun;
@@ -36,6 +37,7 @@ class ProcessArtworkImportRunJob implements ShouldBeUnique, ShouldQueue
         public int|string $runId,
     ) {
         $this->retryDeadline = CarbonImmutable::now()->addDay();
+        $this->onConnection(config()->string('queue.long_running_connection'));
     }
 
     public function retryUntil(): DateTimeInterface
@@ -66,6 +68,10 @@ class ProcessArtworkImportRunJob implements ShouldBeUnique, ShouldQueue
         $run = ArtworkImportRun::find($this->runId);
 
         if ($run !== null && \in_array($run->status, [ArtworkImportRunStatus::Queued, ArtworkImportRunStatus::Running], true)) {
+            if ($run->status === ArtworkImportRunStatus::Running) {
+                Cache::lock('artwork-import:'.$run->artwork_import_id)->forceRelease();
+            }
+
             $run->update([
                 'status' => ArtworkImportRunStatus::Failed,
                 'error' => $exception?->getMessage() ?? __('art::ui.validation.import_run_failed'),

@@ -2,6 +2,7 @@
 
 namespace Metafori\Art\Models;
 
+use Closure;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -10,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
+use WeakMap;
 
 /**
  * @property int $id
@@ -31,7 +33,12 @@ class ArtworkImport extends Model
 
     protected static function booted(): void
     {
-        static::deleting(function (self $import): void {
+        /** @var WeakMap<self, Closure(): void> $pendingCleanups */
+        $pendingCleanups = new WeakMap;
+
+        static::deleting(function (self $import) use ($pendingCleanups): void {
+            unset($pendingCleanups[$import]);
+
             $files = $import->runs()
                 ->get(['disk', 'path'])
                 ->map(fn (ArtworkImportRun $run): array => ['disk' => $run->disk, 'path' => $run->path])
@@ -43,7 +50,7 @@ class ArtworkImport extends Model
                 return;
             }
 
-            $import->getConnection()->afterCommit(function () use ($files): void {
+            $pendingCleanups[$import] = function () use ($files): void {
                 foreach ($files as $file) {
                     try {
                         Storage::disk($file['disk'])->delete($file['path']);
@@ -51,7 +58,18 @@ class ArtworkImport extends Model
                         report($exception);
                     }
                 }
-            });
+            };
+        });
+
+        static::deleted(function (self $import) use ($pendingCleanups): void {
+            if (! isset($pendingCleanups[$import])) {
+                return;
+            }
+
+            $cleanup = $pendingCleanups[$import];
+            unset($pendingCleanups[$import]);
+
+            $import->getConnection()->afterCommit($cleanup);
         });
     }
 
@@ -67,7 +85,7 @@ class ArtworkImport extends Model
      */
     public function runs(): HasMany
     {
-        return $this->hasMany(ArtworkImportRun::class, 'artwork_import_id')->latest('id');
+        return $this->hasMany(ArtworkImportRun::class, 'artwork_import_id');
     }
 
     /**

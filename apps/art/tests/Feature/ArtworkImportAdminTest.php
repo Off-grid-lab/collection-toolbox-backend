@@ -6,7 +6,9 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Metafori\Art\Enums\ArtworkImportRunStatus;
 use Metafori\Art\Filament\Components\RunErrorsTable;
@@ -14,6 +16,7 @@ use Metafori\Art\Filament\Resources\ArtworkImports\Pages\CreateArtworkImport;
 use Metafori\Art\Filament\Resources\ArtworkImports\Pages\ViewArtworkImport;
 use Metafori\Art\Filament\Resources\ArtworkImports\RelationManagers\ArtworksRelationManager;
 use Metafori\Art\Filament\Resources\ArtworkImports\RelationManagers\RunsRelationManager;
+use Metafori\Art\Filament\Resources\ArtworkImports\Schemas\ArtworkImportForm;
 use Metafori\Art\Lidice\Services\ArtworkCsvSynchronizer;
 use Metafori\Art\Models\Artwork;
 use Metafori\Art\Models\ArtworkImport;
@@ -526,4 +529,82 @@ test('deleting an artwork import from view page removes the import, its runs, an
 
     expect(ArtworkImport::find($import->id))->toBeNull()
         ->and(Storage::disk('local')->exists('artwork-imports/runs/to_delete.csv'))->toBeFalse();
+});
+
+test('failed update cleans up uploaded string path under artwork-imports/runs', function () {
+    Storage::fake('local');
+    $path = 'artwork-imports/runs/orphan-invalid.csv';
+    Storage::disk('local')->put($path, "wrong,headers\n1,2\n");
+
+    $import = ArtworkImport::create([
+        'file_name' => 'existing.csv',
+    ]);
+
+    expect(fn () => ArtworkImportForm::handleUpdate($import, [
+        'path' => $path,
+        'uploaded_file_name' => 'existing.csv',
+    ]))->toThrow(ValidationException::class);
+
+    expect(Storage::disk('local')->exists($path))->toBeFalse();
+});
+
+test('run now action shows danger notification when CSV file is missing and refreshes latestRun when queued', function () {
+    Storage::fake('local');
+    Queue::fake();
+
+    $import = ArtworkImport::create([
+        'file_name' => 'rerun-check.csv',
+    ]);
+    $failedRun = $import->runs()->create([
+        'file_name' => 'rerun-check.csv',
+        'path' => 'artwork-imports/runs/missing.csv',
+        'disk' => 'local',
+        'status' => ArtworkImportRunStatus::Completed,
+    ]);
+
+    Livewire::test(ViewArtworkImport::class, ['record' => $import->getKey()])
+        ->callAction('run')
+        ->assertNotified()
+        ->assertActionVisible('run');
+
+    expect($import->runs()->count())->toBe(1);
+
+    $validCsv = \implode(',', [
+        'inventární číslo', 'autor', 'název', 'datace', 'rozměry', 'druh', 'materiál',
+        'technika', 'způsob akvizice', 'rok akvizice', 'lokace', 'sbírka ', 'od', 'do',
+    ])."\nF-RERUN,autor,Title,,,pozitiv,papír,fotografie,,,Lidice,Coll,,\n";
+    Storage::disk('local')->put($failedRun->path, $validCsv);
+
+    Livewire::test(ViewArtworkImport::class, ['record' => $import->getKey()])
+        ->callAction('run')
+        ->assertNotified(__('art::ui.notifications.run_queued'))
+        ->assertActionHidden('run');
+
+    expect($import->runs()->count())->toBe(2);
+});
+
+test('runs relation manager allows sorting by id ascending', function () {
+    $import = ArtworkImport::create([
+        'file_name' => 'sortable-runs.csv',
+    ]);
+    $run1 = $import->runs()->create([
+        'file_name' => 'sortable-runs.csv',
+        'path' => 'artwork-imports/runs/1.csv',
+        'disk' => 'local',
+        'status' => ArtworkImportRunStatus::Completed,
+    ]);
+    $run2 = $import->runs()->create([
+        'file_name' => 'sortable-runs.csv',
+        'path' => 'artwork-imports/runs/2.csv',
+        'disk' => 'local',
+        'status' => ArtworkImportRunStatus::Failed,
+    ]);
+
+    Livewire::test(RunsRelationManager::class, [
+        'ownerRecord' => $import,
+        'pageClass' => ViewArtworkImport::class,
+    ])
+        ->assertCanSeeTableRecords([$run2, $run1], inOrder: true)
+        ->sortTable('id', 'asc')
+        ->assertCanSeeTableRecords([$run1, $run2], inOrder: true);
 });

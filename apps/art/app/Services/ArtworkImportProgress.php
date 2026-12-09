@@ -11,6 +11,8 @@ class ArtworkImportProgress
     /** @var array{rows: int, created: int, updated: int, deleted: int, failed: int} */
     private array $counts = ['rows' => 0, 'created' => 0, 'updated' => 0, 'deleted' => 0, 'failed' => 0];
 
+    private int $rowNumber = 1;
+
     private TranslatableMessage|string|null $firstError = null;
 
     private float $lastUpdateAt = 0;
@@ -29,9 +31,16 @@ class ArtworkImportProgress
         ]);
     }
 
+    public function skipRow(): void
+    {
+        $this->rowNumber++;
+    }
+
     public function nextRow(): int
     {
-        return ++$this->counts['rows'] + 1;
+        $this->counts['rows']++;
+
+        return ++$this->rowNumber;
     }
 
     public function saved(bool $created): void
@@ -50,12 +59,13 @@ class ArtworkImportProgress
     public function failRow(?int $row, ?string $identifier, ?int $artworkId, array $messages): void
     {
         $this->counts['failed']++;
+        $truncatedIdentifier = $identifier !== null ? \mb_substr($identifier, 0, 255) : null;
 
         foreach ($messages as $message) {
             $this->firstError ??= $message;
             $this->run->errors()->create([
                 'row' => $row,
-                'identifier' => $identifier,
+                'identifier' => $truncatedIdentifier,
                 'artwork_id' => $artworkId,
                 'message' => $message,
             ]);

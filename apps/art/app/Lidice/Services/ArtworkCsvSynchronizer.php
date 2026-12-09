@@ -28,6 +28,11 @@ class ArtworkCsvSynchronizer implements ArtworkImporter
         'technika', 'způsob akvizice', 'rok akvizice', 'lokace', 'sbírka', 'od', 'do',
     ];
 
+    /** @var array<string, string> */
+    private const HEADER_ALIASES = [
+        'rozměry (výška x šířka)' => 'rozměry',
+    ];
+
     public const string SLUG_PREFIX = 'CZE:LM.';
 
     private const string LOCALE = 'cs';
@@ -228,7 +233,11 @@ class ArtworkCsvSynchronizer implements ArtworkImporter
             throw new InvalidArgumentException(__('art::ui.validation.no_header_row'));
         }
 
-        $headers = \array_map(fn (?string $header): string => \mb_strtolower(\trim((string) \preg_replace('/^\xEF\xBB\xBF/', '', (string) $header))), $rawHeaders);
+        $headers = \array_map(function (?string $header): string {
+            $normalized = \mb_strtolower(\trim((string) \preg_replace('/^\xEF\xBB\xBF/', '', (string) $header)));
+
+            return self::HEADER_ALIASES[$normalized] ?? $normalized;
+        }, $rawHeaders);
         $missingHeaders = \array_values(\array_diff(self::REQUIRED_HEADERS, $headers));
 
         if ($missingHeaders !== []) {

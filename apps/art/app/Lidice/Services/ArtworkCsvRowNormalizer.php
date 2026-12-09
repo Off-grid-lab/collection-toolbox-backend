@@ -121,7 +121,7 @@ class ArtworkCsvRowNormalizer
                 'darování' => AcquisitionMethod::Donation->value,
             ], 'způsob akvizice', $errors),
             ...$this->acquisitionDate($data['rok akvizice'], $errors),
-            'measurements' => $this->measurements($data['rozměry'], $errors),
+            ...$this->measurements($data['rozměry']),
             'authors' => $this->split($data['autor']),
             'collections' => $this->split($data['sbírka']),
             'errors' => $errors,
@@ -277,10 +277,9 @@ class ArtworkCsvRowNormalizer
     }
 
     /**
-     * @param  list<mixed>  $errors
-     * @return list<array{type: string, value: float, unit: string}>
+     * @return array{measurements: list<array{type: string, value: float, unit: string}>, measurement_note: ?string}
      */
-    private function measurements(?string $value, array &$errors): array
+    private function measurements(?string $value): array
     {
         $typeMap = [
             'v' => MeasurementType::Height->value,
@@ -298,32 +297,25 @@ class ArtworkCsvRowNormalizer
             'jiný' => MeasurementType::Other->value,
         ];
         $measurements = [];
+        $notes = [];
 
         foreach ($this->split($value) as $item) {
             // Explicit abbreviation=value format (e.g. v=50 cm)
             if (\preg_match('/^([^=]+)=\s*(.+)$/u', $item, $matches)) {
                 $abbreviation = \mb_strtolower(\trim($matches[1]));
+                $parsed = isset($typeMap[$abbreviation])
+                    ? $this->parseNumericMeasurement(\trim($matches[2]))
+                    : null;
 
-                if (! isset($typeMap[$abbreviation])) {
-                    $errors[] = new TranslatableMessage('art::ui.validation.unknown_measurement_type', ['type' => $abbreviation]);
+                if ($parsed !== null) {
+                    $measurements[] = [
+                        'type' => $typeMap[$abbreviation],
+                        'value' => $parsed['value'],
+                        'unit' => $parsed['unit'],
+                    ];
 
                     continue;
                 }
-
-                $parsed = $this->parseNumericMeasurement(\trim($matches[2]));
-                if ($parsed === null) {
-                    $errors[] = new TranslatableMessage('art::ui.validation.invalid_measurement_value', ['value' => $item]);
-
-                    continue;
-                }
-
-                $measurements[] = [
-                    'type' => $typeMap[$abbreviation],
-                    'value' => $parsed['value'],
-                    'unit' => $parsed['unit'],
-                ];
-
-                continue;
             }
 
             // Dimension format: "56,5 x 42,5 cm" or "68 x 90 x 2 cm"
@@ -357,10 +349,13 @@ class ArtworkCsvRowNormalizer
                 continue;
             }
 
-            $errors[] = new TranslatableMessage('art::ui.validation.invalid_measurement_value', ['value' => $item]);
+            $notes[] = $item;
         }
 
-        return $measurements;
+        return [
+            'measurements' => $measurements,
+            'measurement_note' => $notes !== [] ? \implode('; ', $notes) : null,
+        ];
     }
 
     /**

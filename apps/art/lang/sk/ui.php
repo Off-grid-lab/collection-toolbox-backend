@@ -64,6 +64,7 @@ return [
         'measurement_type' => 'Typ',
         'measurement_value' => 'Hodnota',
         'measurement_unit' => 'Jednotka',
+        'measurement_note' => 'Poznámka',
         'type' => 'Typ',
         'acquisition_method' => 'Spôsob nadobudnutia',
         'acquisition_date' => 'Dátum nadobudnutia',

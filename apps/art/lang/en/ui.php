@@ -64,6 +64,7 @@ return [
         'measurement_type' => 'Type',
         'measurement_value' => 'Value',
         'measurement_unit' => 'Unit',
+        'measurement_note' => 'Note',
         'type' => 'Type',
         'acquisition_method' => 'Acquisition Method',
         'acquisition_date' => 'Acquisition Date',

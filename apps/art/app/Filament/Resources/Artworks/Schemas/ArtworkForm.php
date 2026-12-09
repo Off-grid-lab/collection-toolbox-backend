@@ -154,6 +154,12 @@ class ArtworkForm
                             ->defaultItems(0)
                             ->reorderableWithButtons()
                             ->columns(3),
+                        TranslatableTabs::make()
+                            ->schema([
+                                TextInput::make('measurement_note')
+                                    ->label(__('art::ui.fields.measurement_note'))
+                                    ->maxLength(255),
+                            ]),
                     ]),
 
                 Section::make(__('art::ui.sections.acquisition'))

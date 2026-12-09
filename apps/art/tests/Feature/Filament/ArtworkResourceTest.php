@@ -97,6 +97,10 @@ it('can create an artwork', function () {
                     'unit' => MeasurementUnit::Cm->value,
                 ],
             ],
+            'measurement_note' => [
+                'en' => 'various dimensions',
+                'cs' => 'různé rozměry',
+            ],
             'acquisition_method' => AcquisitionMethod::Donation->value,
             'acquisition_date' => [
                 'is_range' => false,
@@ -135,6 +139,10 @@ it('can create an artwork', function () {
         ->and($artwork->measurements)->toHaveCount(2)
         ->and($artwork->measurements->first()->type)->toBe(MeasurementType::Height)
         ->and($artwork->measurements->first()->value)->toBe(73.7)
+        ->and($artwork->getTranslations('measurement_note'))->toBe([
+            'en' => 'various dimensions',
+            'cs' => 'různé rozměry',
+        ])
         ->and($artwork->collections->pluck('id')->all())->toBe([$collection->id]);
 });
 

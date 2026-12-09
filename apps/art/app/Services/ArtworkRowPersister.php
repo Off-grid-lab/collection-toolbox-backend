@@ -47,7 +47,7 @@ class ArtworkRowPersister
             $artwork->identifier = $row['identifier'];
             $artwork->artwork_import_id = $run->artwork_import_id;
 
-            foreach (['title', 'dating'] as $attribute) {
+            foreach (['title', 'dating', 'measurement_note'] as $attribute) {
                 if ($row[$attribute] === null) {
                     $artwork->forgetTranslation($attribute, $locale);
                 } else {

@@ -47,6 +47,7 @@ use Spatie\Translatable\HasTranslations;
  * @property Carbon|null $acquisition_date_end
  * @property array<string, mixed>|null $acquisition_date_settings
  * @property \Illuminate\Support\Collection<int, Measurement>|null $measurements
+ * @property string|null $measurement_note
  * @property int|null $artwork_import_id
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -65,7 +66,7 @@ class Artwork extends Model implements HasMedia
         return ArtworkFactory::new();
     }
 
-    protected array $translatable = ['title', 'description', 'dating'];
+    protected array $translatable = ['title', 'description', 'dating', 'measurement_note'];
 
     public function toSearchableArray(): array
     {

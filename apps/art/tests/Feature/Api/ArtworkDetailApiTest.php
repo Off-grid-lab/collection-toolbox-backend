@@ -145,3 +145,23 @@ it('includes attached media in response', function () {
         ->assertJsonPath('included.0.type', 'media')
         ->assertJsonPath('included.0.attributes.file_name', 'painting.jpg');
 });
+
+it('returns localized measurement_note based on Accept-Language header', function () {
+    Artwork::factory()->create([
+        'slug' => 'various-dimensions',
+        'measurement_note' => [
+            'en' => 'various dimensions',
+            'cs' => 'různé rozměry',
+        ],
+    ]);
+
+    withHeader('Accept-Language', 'cs')
+        ->getJson(route('artworks.show', ['artwork' => 'various-dimensions']))
+        ->assertOk()
+        ->assertJsonPath('data.attributes.measurement_note', 'různé rozměry');
+
+    withHeader('Accept-Language', 'en')
+        ->getJson(route('artworks.show', ['artwork' => 'various-dimensions']))
+        ->assertOk()
+        ->assertJsonPath('data.attributes.measurement_note', 'various dimensions');
+});

@@ -680,16 +680,21 @@ test('rejects zero, negative, and inverted creation years as row validation erro
         ->and($import->latestRun->fresh()->errors()->count())->toBe(3);
 });
 
-test('reports invalid or unrecognized measurement values as row validation errors', function () {
+test('stores unrecognized or non-numeric measurement values in measurement_note', function () {
     $import = createArtworkImport([
         artworkCsvRow(['inventární číslo' => 'M-BAD-NUM', 'rozměry' => 'v=abc']),
         artworkCsvRow(['inventární číslo' => 'M-BAD-FMT', 'rozměry' => 'průměr 30']),
     ]);
 
     $result = app(ArtworkCsvSynchronizer::class)->apply($import);
+    $first = Artwork::query()->where('identifier', 'M-BAD-NUM')->firstOrFail();
+    $second = Artwork::query()->where('identifier', 'M-BAD-FMT')->firstOrFail();
 
-    expect($result)->toMatchArray(['rows' => 2, 'created' => 0, 'failed' => 2])
-        ->and($import->latestRun->fresh()->errors()->count())->toBe(2);
+    expect($result)->toMatchArray(['rows' => 2, 'created' => 2, 'failed' => 0])
+        ->and($first->measurements)->toBeEmpty()
+        ->and($first->getTranslations('measurement_note'))->toBe(['cs' => 'v=abc'])
+        ->and($second->measurements)->toBeEmpty()
+        ->and($second->getTranslations('measurement_note'))->toBe(['cs' => 'průměr 30']);
 });
 
 test('preserves manually linked person-only authors when CSV autor column is empty', function () {
@@ -919,6 +924,56 @@ test('ownership collision does not create orphaned collection rows', function ()
 
     expect($result)->toMatchArray(['rows' => 1, 'created' => 0, 'updated' => 0, 'failed' => 1])
         ->and(Collection::query()->where('title->cs', 'Orphaned Collection')->exists())->toBeFalse();
+});
+
+test('accepts "rozměry (výška x šířka)" header alias instead of "rozměry"', function () {
+    $row = artworkCsvRow([
+        'inventární číslo' => 'F-ALIAS',
+        'rozměry' => '42 x 54 cm',
+    ]);
+    $headers = \array_map(
+        fn (string $header): string => $header === 'rozměry' ? 'rozměry (výška x šířka)' : $header,
+        \array_keys($row),
+    );
+
+    $stream = \fopen('php://temp', 'r+');
+    \fputcsv($stream, $headers, escape: '');
+    \fputcsv($stream, \array_values($row), escape: '');
+    \rewind($stream);
+    $csv = \stream_get_contents($stream);
+    \fclose($stream);
+
+    $path = 'artwork-imports/runs/alias-header.csv';
+    Storage::disk('local')->put($path, $csv);
+
+    $synchronizer = app(ArtworkCsvSynchronizer::class);
+    $run = $synchronizer->createRun($path, 'alias-header.csv');
+    $result = $synchronizer->applyRun($run);
+    $artwork = Artwork::query()->where('identifier', 'F-ALIAS')->firstOrFail();
+
+    expect($result)->toMatchArray(['rows' => 1, 'created' => 1, 'failed' => 0])
+        ->and($artwork->measurements)->toHaveCount(2)
+        ->and($artwork->measurements[0]->type)->toBe(MeasurementType::Height)
+        ->and($artwork->measurements[0]->value)->toBe(42.0)
+        ->and($artwork->measurements[1]->type)->toBe(MeasurementType::Width)
+        ->and($artwork->measurements[1]->value)->toBe(54.0);
+});
+
+test('stores descriptive measurement values in measurement_note while keeping numeric measurements', function () {
+    $import = createArtworkImport([
+        artworkCsvRow(['inventární číslo' => 'F-VAR-1', 'rozměry' => 'různé rozměry']),
+        artworkCsvRow(['inventární číslo' => 'F-VAR-2', 'rozměry' => '50 x 40 cm; bez rámu']),
+    ]);
+
+    $result = app(ArtworkCsvSynchronizer::class)->apply($import);
+    $first = Artwork::query()->where('identifier', 'F-VAR-1')->firstOrFail();
+    $second = Artwork::query()->where('identifier', 'F-VAR-2')->firstOrFail();
+
+    expect($result)->toMatchArray(['rows' => 2, 'created' => 2, 'failed' => 0])
+        ->and($first->measurements)->toBeEmpty()
+        ->and($first->getTranslations('measurement_note'))->toBe(['cs' => 'různé rozměry'])
+        ->and($second->measurements)->toHaveCount(2)
+        ->and($second->getTranslations('measurement_note'))->toBe(['cs' => 'bez rámu']);
 });
 
 /** @param array<string, string> $overrides @return array<string, string> */

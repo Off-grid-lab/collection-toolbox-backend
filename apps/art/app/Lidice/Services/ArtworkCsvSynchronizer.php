@@ -4,7 +4,6 @@ namespace Metafori\Art\Lidice\Services;
 
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Metafori\Art\Contracts\ArtworkImporter;
 use Metafori\Art\Enums\ArtworkImportRunStatus;
@@ -125,9 +124,7 @@ class ArtworkCsvSynchronizer implements ArtworkImporter
 
     public static function slugifyIdentifier(string $identifier): string
     {
-        $ascii = Str::ascii($identifier);
-
-        return \trim((string) \preg_replace('/[^A-Za-z0-9_-]+/', '-', $ascii), '-');
+        return \str_replace('/', '-', \trim($identifier));
     }
 
     public function formatSlug(string $identifier, string $prefix = self::SLUG_PREFIX): string

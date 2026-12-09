@@ -575,7 +575,7 @@ test('clears empty Czech title and dating while preserving other translations', 
 test('rejects duplicate slugs produced by different inventory numbers in the same CSV', function (): void {
     $import = createArtworkImport([
         artworkCsvRow(['inventární číslo' => 'F/001']),
-        artworkCsvRow(['inventární číslo' => 'F 001']),
+        artworkCsvRow(['inventární číslo' => 'F-001']),
     ]);
 
     $result = app(ArtworkCsvSynchronizer::class)->apply($import);
@@ -993,6 +993,25 @@ test('rejects CSV containing both rozměry and its alias rozměry (výška x š�
 
     expect(fn () => app(ArtworkCsvSynchronizer::class)->createRun($path, 'conflicting-headers.csv'))
         ->toThrow(InvalidArgumentException::class);
+});
+
+test('preserves unicode characters and prime marks in slugs like the original Lidice importer', function () {
+    $import = createArtworkImport([
+        artworkCsvRow(['inventární číslo' => 'D0079/a']),
+        artworkCsvRow(['inventární číslo' => 'D0079/a´']),
+        artworkCsvRow(['inventární číslo' => 'LŽ0024/d']),
+        artworkCsvRow(['inventární číslo' => 'LŽ0024/d´']),
+    ]);
+
+    $result = app(ArtworkCsvSynchronizer::class)->apply($import);
+
+    expect($result)->toMatchArray(['rows' => 4, 'created' => 4, 'failed' => 0])
+        ->and(Artwork::query()->pluck('slug')->sort()->values()->all())->toBe([
+            'CZE:LM.D0079-a',
+            'CZE:LM.D0079-a´',
+            'CZE:LM.LŽ0024-d',
+            'CZE:LM.LŽ0024-d´',
+        ]);
 });
 
 /** @param array<string, string> $overrides @return array<string, string> */

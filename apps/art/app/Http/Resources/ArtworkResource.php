@@ -42,6 +42,7 @@ class ArtworkResource extends JsonApiResource
             'acquisition_method' => EnumResource::make($this->acquisition_method),
             'acquisition_date' => $this->acquisition_date,
             'measurements' => MeasurementResource::collection($this->measurements ?? []),
+            'measurement_note' => $this->measurement_note,
         ];
     }
 }

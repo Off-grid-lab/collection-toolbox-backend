@@ -53,6 +53,7 @@ it('paginates artworks via opensearch index and returns JSON:API structure', fun
                         'acquisition_method',
                         'acquisition_date',
                         'measurements',
+                        'measurement_note',
                     ],
                 ],
             ],

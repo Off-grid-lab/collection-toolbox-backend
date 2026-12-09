@@ -16,7 +16,7 @@ class Measurement implements Arrayable, JsonSerializable
     public ?MeasurementUnit $unit;
 
     /**
-     * @param  array{type?: MeasurementType|string|null, value?: float|null, unit?: MeasurementUnit|string|null}  $data
+     * @param  array{type?: MeasurementType|string|null, value?: float|int|string|null, unit?: MeasurementUnit|string|null}  $data
      */
     public function __construct(array $data = [])
     {
@@ -24,7 +24,9 @@ class Measurement implements Arrayable, JsonSerializable
             ? MeasurementType::tryFrom($data['type'])
             : ($data['type'] ?? null);
 
-        $this->value = $data['value'] ?? null;
+        $this->value = isset($data['value']) && \is_numeric($data['value'])
+            ? (float) $data['value']
+            : null;
 
         $this->unit = \is_string($data['unit'] ?? null)
             ? MeasurementUnit::tryFrom($data['unit'])

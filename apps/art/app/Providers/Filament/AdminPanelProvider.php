@@ -18,6 +18,7 @@ use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
+use Metafori\Art\Filament\Resources\ArtworkImports\ArtworkImportResource;
 use Metafori\Art\Filament\Resources\Artworks\ArtworkResource;
 use Metafori\Art\Filament\Resources\Collections\CollectionResource;
 use Metafori\Core\Filament\Resources\UserResource;
@@ -35,6 +36,7 @@ class AdminPanelProvider extends PanelProvider
                 'primary' => Color::Amber,
             ])
             ->resources([
+                ArtworkImportResource::class,
                 ArtworkResource::class,
                 CollectionResource::class,
                 UserResource::class,

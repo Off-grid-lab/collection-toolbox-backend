@@ -7,10 +7,10 @@ includes:
 parameters:
     level: 5
     bootstrapFiles:
-        - phpstan-bootstrap.php
         - apps/archeo/bootstrap/app.php
         - apps/art/bootstrap/app.php
         - apps/etno/bootstrap/app.php
+        - phpstan-bootstrap.php
     stubFiles:
         - stubs/livewire-testable.stub
     paths:

@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
 /**
+ * @method static assertSuccessful()
  * @method static assertCanSeeTableRecords(array<int, mixed>|Collection<int, mixed> $records, bool $inOrder = false)
  * @method static assertCanNotSeeTableRecords(array<int, mixed>|Collection<int, mixed> $records)
  * @method static filterTable(string $name, mixed $data = null)

@@ -58,7 +58,7 @@
         ],
         "dev": [
             "Composer\\Config::disableProcessTimeout",
-            "bash -c 'trap \"kill 0\" EXIT INT TERM; php artisan serve & php artisan queue:listen --tries=1 --timeout=0 & php artisan pail --timeout=0 & wait'"
+            "bash -c 'trap \"kill 0\" EXIT INT TERM; php artisan serve & php artisan queue:listen --tries=1 --timeout=0 & php artisan queue:listen database-long --tries=1 --timeout=0 & php artisan pail --timeout=0 & wait'"
         ],
         "test": [
             "@php artisan config:clear --ansi @no_additional_args",

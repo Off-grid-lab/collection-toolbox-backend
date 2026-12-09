@@ -12,6 +12,7 @@ use Metafori\Art\Enums\Medium;
 use Metafori\Art\Enums\ObjectType;
 use Metafori\Art\Enums\Technique;
 use Metafori\Art\Enums\WorkType;
+use Metafori\Art\Lidice\Services\ArtworkCsvSynchronizer;
 use Metafori\Art\Models\Artwork;
 use Metafori\Core\Data\FuzzyDate;
 use Metafori\Core\Enums\DatePrecision;
@@ -69,5 +70,12 @@ class ArtworkFactory extends Factory
                 ]),
             ],
         ];
+    }
+
+    public function csvImport(): static
+    {
+        return $this->state(fn (): array => [
+            'slug' => fn (array $attributes): string => ArtworkCsvSynchronizer::SLUG_PREFIX.ArtworkCsvSynchronizer::slugifyIdentifier($attributes['identifier']),
+        ]);
     }
 }

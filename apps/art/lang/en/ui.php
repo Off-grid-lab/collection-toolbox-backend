@@ -123,6 +123,7 @@ return [
         'conflicting_csv_columns' => 'CSV columns ":alias" and ":canonical" cannot be used together.',
         'no_header_row' => 'The CSV file does not contain a header row.',
         'no_file_provided' => 'No file provided to validate headers.',
+        'import_file_store_failed' => 'The uploaded CSV file could not be stored.',
         'run_already_in_progress' => 'This import run is already in progress.',
         'run_already_completed' => 'This import run has already been completed.',
         'no_run_available' => 'No import run available to apply.',

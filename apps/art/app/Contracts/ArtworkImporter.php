@@ -8,12 +8,12 @@ use Metafori\Art\Models\ArtworkImportRun;
 interface ArtworkImporter
 {
     /** @return list<string> */
-    public function validateHeaders(mixed $file, string $disk = 'local'): array;
+    public function validateHeaders(mixed $file, ?string $disk = null): array;
 
     public function createRun(
         string $path,
         string $originalFileName,
-        string $disk = 'local',
+        ?string $disk = null,
         ?bool $deleteMissing = null,
         ?ArtworkImport $import = null,
     ): ArtworkImportRun;

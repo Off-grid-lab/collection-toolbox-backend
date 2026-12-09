@@ -43,12 +43,13 @@ class ArtworkCsvSynchronizer implements ArtworkImporter
     ) {}
 
     /** @return list<string> */
-    public function validateHeaders(mixed $file, string $disk = 'local'): array
+    public function validateHeaders(mixed $file, ?string $disk = null): array
     {
         if ($file === null || $file === '') {
             throw new InvalidArgumentException(__('art::ui.validation.no_file_provided'));
         }
 
+        $disk ??= config()->string('filesystems.default', 'local');
         $csv = $this->csvReader->open($file, $disk);
 
         try {
@@ -61,10 +62,11 @@ class ArtworkCsvSynchronizer implements ArtworkImporter
     public function createRun(
         string $path,
         string $originalFileName,
-        string $disk = 'local',
+        ?string $disk = null,
         ?bool $deleteMissing = null,
         ?ArtworkImport $import = null,
     ): ArtworkImportRun {
+        $disk ??= config()->string('filesystems.default', 'local');
         $this->validateHeaders($path, $disk);
 
         return (new ArtworkImport)->getConnection()->transaction(function () use ($path, $originalFileName, $disk, $deleteMissing, $import): ArtworkImportRun {

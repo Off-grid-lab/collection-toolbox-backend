@@ -15,12 +15,6 @@ return [
 
     'default' => env('QUEUE_CONNECTION', 'database'),
 
-    'long_running_connection' => env('QUEUE_LONG_RUNNING_CONNECTION', match (env('QUEUE_CONNECTION', 'database')) {
-        'database' => 'database-long',
-        'redis' => 'redis-long',
-        default => env('QUEUE_CONNECTION', 'database'),
-    }),
-
     /*
     |--------------------------------------------------------------------------
     | Queue Connections
@@ -50,15 +44,6 @@ return [
             'after_commit' => false,
         ],
 
-        'database-long' => [
-            'driver' => 'database',
-            'connection' => env('DB_QUEUE_CONNECTION'),
-            'table' => env('DB_QUEUE_TABLE', 'jobs'),
-            'queue' => env('DB_LONG_QUEUE', 'long'),
-            'retry_after' => (int) env('DB_LONG_QUEUE_RETRY_AFTER', 7500),
-            'after_commit' => false,
-        ],
-
         'beanstalkd' => [
             'driver' => 'beanstalkd',
             'host' => env('BEANSTALKD_QUEUE_HOST', 'localhost'),
@@ -84,15 +69,6 @@ return [
             'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
             'queue' => env('REDIS_QUEUE', 'default'),
             'retry_after' => (int) env('REDIS_QUEUE_RETRY_AFTER', 90),
-            'block_for' => null,
-            'after_commit' => false,
-        ],
-
-        'redis-long' => [
-            'driver' => 'redis',
-            'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
-            'queue' => env('REDIS_LONG_QUEUE', 'long'),
-            'retry_after' => (int) env('REDIS_LONG_QUEUE_RETRY_AFTER', 7500),
             'block_for' => null,
             'after_commit' => false,
         ],

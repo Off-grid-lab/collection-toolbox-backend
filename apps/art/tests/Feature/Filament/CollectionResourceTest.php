@@ -189,7 +189,7 @@ it('can reorder artworks on the pivot table via the relation manager', function 
     ])
         ->call('reorderTable', [(string) $second->id, (string) $first->id]);
 
-    expect($collection->fresh()->artworks->pluck('id')->all())->toBe([$second->id, $first->id]);
+    expect($collection->artworks()->orderByPivot('sort_order')->pluck('artworks.id')->all())->toBe([$second->id, $first->id]);
 });
 
 it('synchronizes artwork search index when attaching, detaching, or bulk-detaching in the relation manager', function () {
@@ -325,4 +325,34 @@ it('sorts collections by translated title and category title using the current l
         ->assertCanSeeTableRecords([$zulu, $middle, $alpha], inOrder: true)
         ->sortTable('category.title', 'desc')
         ->assertCanSeeTableRecords([$alpha, $middle, $zulu], inOrder: true);
+});
+
+it('sorts artworks in the relation manager by title and identifier over pivot sort_order', function () {
+    app()->setLocale('cs');
+    config(['app.fallback_locale' => 'en']);
+
+    $collection = Collection::factory()->create();
+    $zulu = Artwork::factory()->create([
+        'identifier' => 'ART-002',
+        'title' => ['cs' => 'Zulu'],
+    ]);
+    $alpha = Artwork::factory()->create([
+        'identifier' => 'ART-001',
+        'title' => ['cs' => 'Alpha', 'en' => 'Alpha EN'],
+    ]);
+
+    $collection->artworks()->attach($zulu->id, ['sort_order' => 1]);
+    $collection->artworks()->attach($alpha->id, ['sort_order' => 2]);
+
+    Livewire::test(ArtworksRelationManager::class, [
+        'ownerRecord' => $collection,
+        'pageClass' => EditCollection::class,
+    ])
+        ->assertCanSeeTableRecords([$zulu, $alpha], inOrder: true)
+        ->sortTable('title', 'asc')
+        ->assertCanSeeTableRecords([$alpha, $zulu], inOrder: true)
+        ->sortTable('title', 'desc')
+        ->assertCanSeeTableRecords([$zulu, $alpha], inOrder: true)
+        ->sortTable('identifier', 'asc')
+        ->assertCanSeeTableRecords([$alpha, $zulu], inOrder: true);
 });

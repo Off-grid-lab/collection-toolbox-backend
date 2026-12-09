@@ -65,8 +65,7 @@ class Collection extends Model implements Stringable
     {
         return $this->belongsToMany(Artwork::class, 'artwork_collection')
             ->using(ArtworkCollection::class)
-            ->withPivot('sort_order')
-            ->orderByPivot('sort_order');
+            ->withPivot('sort_order');
     }
 
     public function isPublished(): bool

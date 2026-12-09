@@ -30,6 +30,7 @@ class ArtworksRelationManager extends RelationManager
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('media'))
             ->recordTitle(fn (Artwork $record): string => \trim(($record->identifier ? "[{$record->identifier}] " : '').($record->title ?? $record->slug)))
             ->reorderable('sort_order')
+            ->defaultSort('artwork_collection.sort_order')
             ->columns([
                 ImageColumn::make('image')
                     ->label(__('art::ui.fields.image'))

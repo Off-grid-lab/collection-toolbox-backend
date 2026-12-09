@@ -133,8 +133,7 @@ class Artwork extends Model implements HasMedia
     {
         return $this->belongsToMany(Collection::class, 'artwork_collection')
             ->using(ArtworkCollection::class)
-            ->withPivot('sort_order')
-            ->orderByPivot('sort_order');
+            ->withPivot('sort_order');
     }
 
     public function registerMediaCollections(): void

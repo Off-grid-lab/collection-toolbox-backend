@@ -64,6 +64,7 @@ class CollectionRepository
         return $query
             ->whereHas('media', fn ($query) => $query->where('collection_name', 'images'))
             ->with(['media' => fn ($query) => $query->where('collection_name', 'images')->orderBy('order_column')->orderBy('id')->limit(1)])
+            ->orderBy('artwork_collection.sort_order')
             ->limit($limit);
     }
 }

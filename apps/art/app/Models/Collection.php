@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Metafori\Art\Database\Factories\CollectionFactory;
+use Metafori\Art\Models\Pivots\ArtworkCollection;
 use Metafori\Core\Data\FuzzyDate;
 use Metafori\Core\Enums\DatePrecision;
 use Spatie\Translatable\HasTranslations;
@@ -62,7 +63,9 @@ class Collection extends Model implements Stringable
 
     public function artworks(): BelongsToMany
     {
-        return $this->belongsToMany(Artwork::class, 'artwork_collection')->orderByPivot('sort_order');
+        return $this->belongsToMany(Artwork::class, 'artwork_collection')
+            ->using(ArtworkCollection::class)
+            ->withPivot('sort_order');
     }
 
     public function isPublished(): bool

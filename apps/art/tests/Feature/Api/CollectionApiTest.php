@@ -198,7 +198,7 @@ it('computes collection datespan from min and max artwork creation years', funct
 
     getJson(route('collections.show', $singleYear))
         ->assertSuccessful()
-        ->assertJsonPath('data.attributes.datespan', ['is_range' => false, 'date' => '1920-01-01', 'precision' => 'year']);
+        ->assertJsonPath('data.attributes.datespan', ['is_range' => false, 'start' => ['date' => '1920-01-01', 'precision' => 'year'], 'end' => ['date' => '1920-12-31', 'precision' => 'year']]);
 
     getJson(route('collections.show', $empty))
         ->assertSuccessful()
@@ -206,7 +206,7 @@ it('computes collection datespan from min and max artwork creation years', funct
 
     getJson(route('collections.show', $openEnded))
         ->assertSuccessful()
-        ->assertJsonPath('data.attributes.datespan', ['is_range' => false, 'date' => '1950-01-01', 'precision' => 'year']);
+        ->assertJsonPath('data.attributes.datespan', ['is_range' => false, 'start' => ['date' => '1950-01-01', 'precision' => 'year'], 'end' => ['date' => '1950-12-31', 'precision' => 'year']]);
 
     expect(Collection::query()->withDatespan()->findOrFail($spanning->id)->datespan->toArray())
         ->toBe(['is_range' => true, 'start' => ['date' => '1918-01-01', 'precision' => 'year'], 'end' => ['date' => '1980-01-01', 'precision' => 'year']])

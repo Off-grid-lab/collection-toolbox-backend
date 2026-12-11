@@ -106,16 +106,8 @@ class FuzzyDate implements Arrayable, Castable, JsonSerializable
 
     public function toArray(): array
     {
-        if (! $this->isRange) {
-            return [
-                'is_range' => false,
-                'date' => $this->start?->toDateString(),
-                'precision' => $this->startPrecision?->value,
-            ];
-        }
-
         return [
-            'is_range' => true,
+            'is_range' => $this->isRange,
             'start' => [
                 'date' => $this->start?->toDateString(),
                 'precision' => $this->startPrecision?->value,

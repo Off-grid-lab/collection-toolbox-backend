@@ -32,8 +32,14 @@ test('creates single fuzzy date via factory with calculated bounds', function ()
         ->and($date->endPrecision)->toBe(DatePrecision::Year)
         ->and($date->toArray())->toBe([
             'is_range' => false,
-            'date' => '1920-01-01',
-            'precision' => 'year',
+            'start' => [
+                'date' => '1920-01-01',
+                'precision' => 'year',
+            ],
+            'end' => [
+                'date' => '1920-12-31',
+                'precision' => 'year',
+            ],
         ]);
 });
 

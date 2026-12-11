@@ -79,10 +79,16 @@ it('retrieves artwork detail by slug with included relations', function () {
         ->assertJsonPath('data.attributes.mediums.0', ['value' => 'canvas', 'label' => 'canvas'])
         ->assertJsonPath('data.attributes.techniques.0', ['value' => 'oil', 'label' => 'oil'])
         ->assertJsonPath('data.attributes.acquisition_method', ['value' => 'donation', 'label' => 'donation'])
-        ->assertJsonPath('data.attributes.acquisition_date.date', '1941-01-01')
-        ->assertJsonPath('data.attributes.acquisition_date.precision', 'year')
-        ->assertJsonPath('data.attributes.creation_date.date', '1889-01-01')
-        ->assertJsonPath('data.attributes.creation_date.precision', 'year')
+        ->assertJsonPath('data.attributes.acquisition_date', [
+            'is_range' => false,
+            'start' => ['date' => '1941-01-01', 'precision' => 'year'],
+            'end' => ['date' => '1941-12-31', 'precision' => 'year'],
+        ])
+        ->assertJsonPath('data.attributes.creation_date', [
+            'is_range' => false,
+            'start' => ['date' => '1889-01-01', 'precision' => 'year'],
+            'end' => ['date' => '1889-12-31', 'precision' => 'year'],
+        ])
         ->assertJsonPath('data.attributes.measurements.0.type', ['value' => MeasurementType::Height->value, 'label' => 'total height/length'])
         ->assertJsonPath('data.attributes.measurements.0.value', 73.7)
         ->assertJsonPath('data.attributes.measurements.0.unit', ['value' => MeasurementUnit::Cm->value, 'label' => 'cm'])

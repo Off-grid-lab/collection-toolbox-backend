@@ -3,7 +3,7 @@ set shell := ["bash", "-c"]
 default:
     @just --list
 
-image_name := "ghcr.io/metafori-studio/collection-toolbox"
+image_name := "ghcr.io/off-grid-lab/collection-toolbox"
 
 # Build the etno image
 build frontend_ref="main":

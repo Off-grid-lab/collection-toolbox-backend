@@ -9,7 +9,7 @@ WORKDIR /frontend
 RUN --mount=type=cache,id=apk,target=/etc/apk/cache \
     apk add git=~2
 RUN git init && \
-    git remote add origin https://github.com/metafori-studio/collection-toolbox-frontend.git && \
+    git remote add origin https://github.com/Off-grid-lab/collection-toolbox-frontend.git && \
     git fetch --depth 1 origin ${FRONTEND_COMMIT:-${FRONTEND_REF}} && \
     git checkout --detach FETCH_HEAD
 

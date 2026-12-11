@@ -123,7 +123,7 @@ jobs:
         if: steps.guard.outputs.skip != 'true'
         uses: docker/metadata-action@c1e51972afc2121e065aed6d45c65596fe445f3f # v5.8.0
         with:
-          images: ghcr.io/metafori-studio/collection-toolbox
+          images: ghcr.io/off-grid-lab/collection-toolbox
           flavor: latest=false
           tags: |
             type=raw,value=${{ github.ref_name }},enable=${{ github.event_name == 'release' }},priority=300
@@ -137,7 +137,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ref="${{ inputs.frontend_ref || 'main' }}"
-          sha="$(gh api repos/metafori-studio/collection-toolbox-frontend/commits/${ref} --jq '.sha')"
+          sha="$(gh api repos/Off-grid-lab/collection-toolbox-frontend/commits/${ref} --jq '.sha')"
           echo "sha=${sha}" >> "$GITHUB_OUTPUT"
           echo "Resolved frontend ref ${ref} to commit ${sha}"
 

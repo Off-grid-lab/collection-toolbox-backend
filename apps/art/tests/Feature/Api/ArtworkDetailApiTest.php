@@ -74,10 +74,10 @@ it('retrieves artwork detail by slug with included relations', function () {
         ->assertJsonPath('data.attributes.title', 'Starry Night')
         ->assertJsonPath('data.attributes.dating', 'circa 1889')
         ->assertJsonPath('data.attributes.description', 'A famous painting')
-        ->assertJsonPath('data.attributes.work_types.0', ['value' => 'painting', 'label' => 'painting'])
-        ->assertJsonPath('data.attributes.object_types.0', ['value' => 'positive', 'label' => 'positive'])
-        ->assertJsonPath('data.attributes.mediums.0', ['value' => 'canvas', 'label' => 'canvas'])
-        ->assertJsonPath('data.attributes.techniques.0', ['value' => 'oil', 'label' => 'oil'])
+        ->assertJsonPath('data.attributes.work_types.0', [['value' => 'painting', 'label' => 'painting']])
+        ->assertJsonPath('data.attributes.object_types.0', [['value' => 'positive', 'label' => 'positive']])
+        ->assertJsonPath('data.attributes.mediums.0', [['value' => 'canvas', 'label' => 'canvas']])
+        ->assertJsonPath('data.attributes.techniques.0', [['value' => 'oil', 'label' => 'oil']])
         ->assertJsonPath('data.attributes.acquisition_method', ['value' => 'donation', 'label' => 'donation'])
         ->assertJsonPath('data.attributes.acquisition_date', [
             'is_range' => false,
@@ -130,7 +130,7 @@ it('returns localized attributes based on Accept-Language header', function () {
         ->assertJsonPath('data.attributes.title', 'Český název')
         ->assertJsonPath('data.attributes.description', 'Český popis')
         ->assertJsonPath('data.attributes.dating', 'Česká datace')
-        ->assertJsonPath('data.attributes.work_types.0', ['value' => 'painting', 'label' => 'malba'])
+        ->assertJsonPath('data.attributes.work_types.0', [['value' => 'painting', 'label' => 'malba']])
         ->assertJsonPath('data.attributes.acquisition_method', ['value' => 'donation', 'label' => 'dar']);
 });
 

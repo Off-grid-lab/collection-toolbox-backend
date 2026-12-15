@@ -63,14 +63,16 @@ class ArtworkCsvSynchronizer implements ArtworkImporter
         ?string $disk = null,
         ?bool $deleteMissing = null,
         ?ArtworkImport $import = null,
+        ?string $storageDirectory = null,
     ): ArtworkImportRun {
         $disk ??= config()->string('filesystems.default', 'local');
         $this->validateHeaders($path, $disk);
 
-        return (new ArtworkImport)->getConnection()->transaction(function () use ($path, $originalFileName, $disk, $deleteMissing, $import): ArtworkImportRun {
+        return (new ArtworkImport)->getConnection()->transaction(function () use ($path, $originalFileName, $disk, $deleteMissing, $import, $storageDirectory): ArtworkImportRun {
             $targetImport = $import ?? ArtworkImport::query()->firstOrCreate(['file_name' => $originalFileName]);
             $targetImport->update([
                 'file_name' => $originalFileName,
+                'storage_directory' => $storageDirectory ?? $targetImport->storage_directory,
                 'delete_missing' => $deleteMissing ?? $targetImport->delete_missing ?? false,
             ]);
 
@@ -78,6 +80,7 @@ class ArtworkCsvSynchronizer implements ArtworkImporter
                 'file_name' => $originalFileName,
                 'path' => $path,
                 'disk' => $disk,
+                'storage_directory' => $targetImport->storage_directory,
                 'delete_missing' => $targetImport->delete_missing,
                 'status' => ArtworkImportRunStatus::Queued,
             ]);

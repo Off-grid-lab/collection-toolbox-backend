@@ -14,6 +14,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Metafori\Art\Models\Artwork;
+use Metafori\Art\Models\Media;
 
 class ArtworksRelationManager extends RelationManager
 {
@@ -34,7 +35,11 @@ class ArtworksRelationManager extends RelationManager
             ->columns([
                 ImageColumn::make('image')
                     ->label(__('art::ui.fields.image'))
-                    ->getStateUsing(fn (Artwork $record): ?string => $record->getFirstMediaUrl('images', 'thumb') ?: null)
+                    ->getStateUsing(function (Artwork $record): ?string {
+                        $media = $record->getFirstMedia('images');
+
+                        return $media instanceof Media ? $media->getAdminThumbUrl() : null;
+                    })
                     ->square(),
                 TextColumn::make('identifier')
                     ->label(__('art::ui.fields.identifier'))

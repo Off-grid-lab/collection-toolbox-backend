@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Metafori\Art\Enums\ArtworkImportRunStatus;
+use Metafori\Art\Enums\ArtworkMediaImportStatus;
 use Metafori\Art\Filament\Components\RunErrorsTable;
 use Metafori\Art\Filament\Resources\ArtworkImports\Pages\CreateArtworkImport;
 use Metafori\Art\Filament\Resources\ArtworkImports\Pages\ViewArtworkImport;
@@ -218,26 +219,37 @@ test('conflict with another import is detected on the fly during import run', fu
 });
 
 test('administrator can edit an artwork import settings without replacing the csv file', function () {
+    Storage::fake('media-inbox');
+    Storage::disk('media-inbox')->makeDirectory('new-dir');
+
     $import = ArtworkImport::create([
         'file_name' => 'settings_test.csv',
+        'storage_directory' => 'old-dir',
         'delete_missing' => false,
     ]);
 
     Livewire::test(ViewArtworkImport::class, ['record' => $import->getKey()])
         ->callAction(EditAction::class, [
+            'storage_directory' => 'new-dir',
             'delete_missing' => true,
         ])
         ->assertHasNoActionErrors();
 
     $import->refresh();
 
-    expect($import->delete_missing)->toBeTrue()
+    expect($import->storage_directory)->toBe('new-dir')
+        ->and($import->delete_missing)->toBeTrue()
         ->and($import->file_name)->toBe('settings_test.csv');
 });
 
 test('wizard detects existing import filename match and pre-fills settings before user edits them', function () {
+    Storage::fake('media-inbox');
+    Storage::disk('media-inbox')->makeDirectory('custom-photos');
+    Storage::disk('media-inbox')->makeDirectory('modified-dir');
+
     $existingImport = ArtworkImport::create([
         'file_name' => 'matching.csv',
+        'storage_directory' => 'custom-photos',
         'delete_missing' => true,
     ]);
 
@@ -252,9 +264,11 @@ test('wizard detects existing import filename match and pre-fills settings befor
         ])
         ->goToNextWizardStep()
         ->assertFormSet([
+            'storage_directory' => 'custom-photos',
             'delete_missing' => true,
         ])
         ->fillForm([
+            'storage_directory' => 'modified-dir',
             'delete_missing' => false,
         ])
         ->call('create')
@@ -263,14 +277,17 @@ test('wizard detects existing import filename match and pre-fills settings befor
     $existingImport->refresh();
     $latestRun = $existingImport->latestRun;
 
-    expect($existingImport->delete_missing)->toBeFalse()
+    expect($existingImport->storage_directory)->toBe('modified-dir')
+        ->and($existingImport->delete_missing)->toBeFalse()
         ->and($latestRun)->not->toBeNull()
+        ->and($latestRun->storage_directory)->toBe('modified-dir')
         ->and($latestRun->delete_missing)->toBeFalse();
 });
 
 test('settings are copied to import run and visible to user in run table and infolist', function () {
     $import = ArtworkImport::create([
         'file_name' => 'historical.csv',
+        'storage_directory' => 'historical-archive',
         'delete_missing' => true,
     ]);
 
@@ -289,16 +306,19 @@ test('settings are copied to import run and visible to user in run table and inf
         import: $import,
     );
 
-    expect($run->delete_missing)->toBeTrue();
+    expect($run->storage_directory)->toBe('historical-archive')
+        ->and($run->delete_missing)->toBeTrue();
 
     // Now edit the import's settings to different values
     $import->update([
+        'storage_directory' => 'new-archive',
         'delete_missing' => false,
     ]);
 
     // The run must retain the settings it was created with
     $run->refresh();
-    expect($run->delete_missing)->toBeTrue();
+    expect($run->storage_directory)->toBe('historical-archive')
+        ->and($run->delete_missing)->toBeTrue();
 
     // Runs relation manager displays the run
     Livewire::test(RunsRelationManager::class, [
@@ -707,4 +727,38 @@ test('runs relation manager allows sorting by id ascending', function () {
         ->assertCanSeeTableRecords([$run2, $run1], inOrder: true)
         ->sortTable('id', 'asc')
         ->assertCanSeeTableRecords([$run1, $run2], inOrder: true);
+});
+
+test('artworks relation manager shows and filters by media import status', function () {
+    $import = ArtworkImport::create([
+        'file_name' => 'media-status.csv',
+    ]);
+    $pendingArtwork = Artwork::factory()->create([
+        'artwork_import_id' => $import->id,
+        'identifier' => 'MS-1',
+        'media_import_status' => ArtworkMediaImportStatus::Pending,
+    ]);
+    $completedArtwork = Artwork::factory()->create([
+        'artwork_import_id' => $import->id,
+        'identifier' => 'MS-2',
+        'media_import_status' => ArtworkMediaImportStatus::Completed,
+    ]);
+    $failedArtwork = Artwork::factory()->create([
+        'artwork_import_id' => $import->id,
+        'identifier' => 'MS-3',
+        'media_import_status' => ArtworkMediaImportStatus::Failed,
+        'media_import_error' => 'Unsupported format',
+    ]);
+
+    Livewire::test(ArtworksRelationManager::class, [
+        'ownerRecord' => $import,
+        'pageClass' => ViewArtworkImport::class,
+    ])
+        ->assertCanSeeTableRecords([$pendingArtwork, $completedArtwork, $failedArtwork])
+        ->assertTableColumnStateSet('media_import_status', ArtworkMediaImportStatus::Pending, record: $pendingArtwork)
+        ->assertTableColumnStateSet('media_import_status', ArtworkMediaImportStatus::Completed, record: $completedArtwork)
+        ->assertTableColumnStateSet('media_import_status', ArtworkMediaImportStatus::Failed, record: $failedArtwork)
+        ->filterTable('media_import_status', ArtworkMediaImportStatus::Failed->value)
+        ->assertCanSeeTableRecords([$failedArtwork])
+        ->assertCanNotSeeTableRecords([$pendingArtwork, $completedArtwork]);
 });

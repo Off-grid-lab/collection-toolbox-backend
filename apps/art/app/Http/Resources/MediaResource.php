@@ -5,7 +5,7 @@ namespace Metafori\Art\Http\Resources;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\JsonApi\JsonApiResource;
 use Illuminate\Support\Collection as SupportCollection;
-use Spatie\MediaLibrary\MediaCollections\Models\Media;
+use Metafori\Art\Models\Media;
 
 /**
  * @mixin Media
@@ -29,18 +29,26 @@ class MediaResource extends JsonApiResource
 
     protected function getUrl(): string
     {
-        return $this->getTemporaryUrl();
+        return $this->resource->resolveUrl();
     }
 
     /**
-     * @return SupportCollection<string, string>
+     * @return array<string, array{url: string, width: ?int, height: ?int}>
      */
-    protected function getConversions(): SupportCollection
+    protected function getConversions(): array
     {
         return $this->getGeneratedConversions()
-            ->mapWithKeys(fn (bool $hasGeneratedConversion, string $conversionName) => [
-                $conversionName => $this->getTemporaryUrl(conversionName: $conversionName),
-            ]);
+            ->map(function (bool $hasGeneratedConversion, string $conversionName): array {
+                $width = $this->getCustomProperty("conversions.{$conversionName}.width");
+                $height = $this->getCustomProperty("conversions.{$conversionName}.height");
+
+                return [
+                    'url' => $this->resource->resolveUrl($conversionName),
+                    'width' => \is_numeric($width) ? (int) $width : null,
+                    'height' => \is_numeric($height) ? (int) $height : null,
+                ];
+            })
+            ->all();
     }
 
     /**

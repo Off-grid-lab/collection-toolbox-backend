@@ -96,4 +96,10 @@ return [
         'completed_with_errors' => 'Dokončené s chybami',
         'failed' => 'Zlyhalo',
     ],
+    'ArtworkMediaImportStatus' => [
+        'pending' => 'Nespustené',
+        'running' => 'Spracováva sa',
+        'completed' => 'Dokončené',
+        'failed' => 'Chybné',
+    ],
 ];

@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
 use WeakMap;
@@ -16,6 +17,7 @@ use WeakMap;
 /**
  * @property int $id
  * @property string $file_name
+ * @property string|null $storage_directory
  * @property bool $delete_missing
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -28,6 +30,7 @@ class ArtworkImport extends Model
 {
     protected $fillable = [
         'file_name',
+        'storage_directory',
         'delete_missing',
     ];
 
@@ -78,6 +81,33 @@ class ArtworkImport extends Model
         return [
             'delete_missing' => 'boolean',
         ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function getStorageDirectoryOptions(): array
+    {
+        $diskName = (string) config('art.media_inbox_disk', 'media-inbox');
+        $storage = Storage::disk($diskName);
+
+        if (config("filesystems.disks.{$diskName}.driver") === 'local' && ! File::isDirectory($storage->path(''))) {
+            return [];
+        }
+
+        $options = ['' => __('art::ui.options.root_storage_directory')];
+
+        foreach ($storage->directories() as $dir) {
+            $rel = \trim(\str_replace('\\', '/', $dir), '/');
+            $options[$rel] = $rel;
+
+            foreach ($storage->directories($rel) as $subDir) {
+                $subRel = \trim(\str_replace('\\', '/', $subDir), '/');
+                $options[$subRel] = $subRel;
+            }
+        }
+
+        return $options;
     }
 
     /**

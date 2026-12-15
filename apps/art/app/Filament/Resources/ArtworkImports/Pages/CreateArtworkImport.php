@@ -5,6 +5,7 @@ namespace Metafori\Art\Filament\Resources\ArtworkImports\Pages;
 use Closure;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
@@ -91,6 +92,13 @@ class CreateArtworkImport extends CreateRecord
                                 ->view('art::filament.components.wizard-settings-context')
                                 ->viewData(fn (Get $get): array => $this->resolveMatchContext($get)),
 
+                            Select::make('storage_directory')
+                                ->label(__('art::ui.fields.storage_directory'))
+                                ->helperText(__('art::ui.helpers.storage_directory'))
+                                ->options(fn (): array => ArtworkImport::getStorageDirectoryOptions())
+                                ->searchable()
+                                ->nullable(),
+
                             Toggle::make('delete_missing')
                                 ->label(__('art::ui.fields.delete_missing'))
                                 ->helperText(__('art::ui.helpers.delete_missing'))
@@ -130,8 +138,10 @@ class CreateArtworkImport extends CreateRecord
         $existing = ArtworkImport::where('file_name', $fileName)->first();
 
         if ($existing) {
+            $set('storage_directory', $existing->storage_directory);
             $set('delete_missing', (bool) $existing->delete_missing);
         } else {
+            $set('storage_directory', null);
             $set('delete_missing', false);
         }
     }
@@ -208,6 +218,7 @@ class CreateArtworkImport extends CreateRecord
                 path: (string) $path,
                 originalFileName: $fileName,
                 deleteMissing: (bool) ($data['delete_missing'] ?? false),
+                storageDirectory: $data['storage_directory'] ?? null,
             );
         } catch (Throwable $e) {
             ArtworkImportForm::deleteUnownedStoredFile($storedPath);

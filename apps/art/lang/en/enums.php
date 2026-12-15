@@ -96,4 +96,10 @@ return [
         'completed_with_errors' => 'Completed with errors',
         'failed' => 'Failed',
     ],
+    'ArtworkMediaImportStatus' => [
+        'pending' => 'Pending',
+        'running' => 'Running',
+        'completed' => 'Completed',
+        'failed' => 'Failed',
+    ],
 ];

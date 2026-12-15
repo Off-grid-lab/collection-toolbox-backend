@@ -22,6 +22,9 @@ return [
         'artworks' => [
             'title' => 'Diela',
         ],
+        'media' => [
+            'title' => 'Médiá',
+        ],
     ],
     'sections' => [
         'basic_information' => 'Základné informácie',
@@ -37,12 +40,14 @@ return [
         'import' => 'Import',
         'summary' => 'Výsledok importu',
         'latest_run_summary' => 'Výsledok posledného importu',
+        'latest_run' => 'Posledný beh',
         'errors' => 'Chyby importu',
         'latest_run_errors' => 'Chyby posledného importu',
     ],
     'fields' => [
         'id' => 'ID',
         'image' => 'Obrázok',
+        'preview' => 'Náhľad',
         'row_number' => 'Riadok',
         'identifier' => 'Identifikátor',
         'slug' => 'Slug',
@@ -86,6 +91,10 @@ return [
         'created' => 'Vytvorené',
         'updated' => 'Aktualizované',
         'deleted' => 'Zmazané',
+        'media' => 'Médiá',
+        'media_import_status' => 'Import obrázka',
+        'size' => 'Veľkosť',
+        'storage_directory' => 'Priečinok v úložisku',
         'runs' => 'Behy importu',
         'started_at' => 'Spustené',
         'finished_at' => 'Dokončené',
@@ -96,26 +105,32 @@ return [
             'label' => 'Zadanie ručného popisku zakáže výber osoby.',
         ],
         'delete_missing' => 'Pri importe budú zmazané diela predtým synchronizované týmto importom, ktoré v tomto súbore chýbajú.',
+        'storage_directory' => 'Vyberte podpriečinok v úložisku médií, ktorý sa má asociovať s týmto behom importu.',
     ],
     'placeholders' => [
         'unpublished' => 'Nepublikované',
     ],
+    'options' => [
+        'root_storage_directory' => '/ (Koreňový priečinok)',
+    ],
     'actions' => [
         'upload' => 'Nahrať',
         'run_now' => 'Spustiť teraz',
+        'upload_media' => 'Nahrať médiá',
     ],
     'notifications' => [
         'run_queued' => 'Beh importu bol zaradený do radu',
         'run_queued_body' => 'Beh importu sa teraz spracováva na pozadí.',
+        'media_uploaded' => 'Médiá boli úspešne nahrané',
     ],
     'wizard' => [
         'step1_title' => 'Nahratie CSV',
         'step1_description' => 'Nahrajte súbor CSV na detekciu alebo priradenie importu',
         'step2_title' => 'Nastavenia synchronizácie',
-        'step2_description' => 'Nastavte možnosti synchronizácie',
+        'step2_description' => 'Nastavte adresár úložiska a mazanie chýbajúcich',
         'updating_existing' => 'Tento súbor zodpovedá existujúcemu importu (:filename). Spustením sa aktualizujú existujúce diela.',
         'creating_new' => 'Tento súbor (:filename) zatiaľ neexistuje. Vytvorí sa nový import.',
-        'settings_prefilled' => 'Uložené nastavenia boli načítané z existujúceho importu. Môžete ich upraviť v ďalšom kroku.',
+        'settings_prefilled' => 'Uložené nastavenia (adresár, mazanie) boli načítané z existujúceho importu. Môžete ich upraviť v ďalšom kroku.',
         'settings_new' => 'Boli nastavené predvolené nastavenia. Môžete ich upraviť v ďalšom kroku.',
     ],
     'validation' => [

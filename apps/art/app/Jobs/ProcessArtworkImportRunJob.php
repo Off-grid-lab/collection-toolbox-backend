@@ -11,6 +11,9 @@ use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Queue\SerializesModels;
 use Metafori\Art\Contracts\ArtworkImporter;
 use Metafori\Art\Enums\ArtworkImportRunStatus;
+use Metafori\Art\Enums\ArtworkMediaImportStatus;
+use Metafori\Art\Lidice\Jobs\ImportArtworkMediaJob;
+use Metafori\Art\Models\Artwork;
 use Metafori\Art\Models\ArtworkImportRun;
 use Throwable;
 
@@ -53,7 +56,22 @@ class ProcessArtworkImportRunJob implements ShouldBeUnique, ShouldQueue
 
     public function handle(ArtworkImporter $importer): void
     {
-        $importer->applyRun($this->run);
+        $result = $importer->applyRun($this->run);
+
+        if (($result['created'] + $result['updated']) > 0) {
+            Artwork::query()
+                ->where('artwork_import_id', $this->run->artwork_import_id)
+                ->where(function ($query): void {
+                    $query->whereNull('media_import_status')
+                        ->orWhere('media_import_status', ArtworkMediaImportStatus::Failed);
+                })
+                ->update([
+                    'media_import_status' => ArtworkMediaImportStatus::Pending,
+                    'media_import_error' => null,
+                ]);
+
+            ImportArtworkMediaJob::dispatch($this->run->artwork_import_id, $this->run->storage_directory);
+        }
     }
 
     public function failed(?Throwable $exception): void

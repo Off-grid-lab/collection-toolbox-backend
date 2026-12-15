@@ -19,9 +19,10 @@ class ArtworkImportInfolist
             ->columns(1)
             ->components([
                 Section::make(__('art::ui.sections.import'))
-                    ->columns(2)
+                    ->columns(3)
                     ->schema([
                         TextEntry::make('file_name')->label(__('art::ui.fields.file_name')),
+                        TextEntry::make('storage_directory')->label(__('art::ui.fields.storage_directory'))->placeholder('/'),
                         IconEntry::make('delete_missing')->label(__('art::ui.fields.delete_missing'))->boolean(),
                     ]),
                 Section::make(__('art::ui.sections.latest_run_summary'))

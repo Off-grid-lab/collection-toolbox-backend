@@ -47,6 +47,7 @@ class ViewArtworkImport extends ViewRecord
                             disk: $latestRun->disk,
                             deleteMissing: (bool) $record->delete_missing,
                             import: $record,
+                            storageDirectory: $record->storage_directory,
                         );
                     } catch (Throwable $e) {
                         Notification::make()

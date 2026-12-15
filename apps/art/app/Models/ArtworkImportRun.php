@@ -17,10 +17,12 @@ use Metafori\Art\Support\TranslatableMessage;
  * @property string $file_name
  * @property string $path
  * @property string $disk
+ * @property string|null $storage_directory
  * @property bool $delete_missing
  * @property ArtworkImportRunStatus $status
  * @property array<string, mixed>|null $result
  * @property string|null $error
+ * @property array<string, mixed>|null $media_summary
  * @property Carbon|null $started_at
  * @property Carbon|null $finished_at
  * @property Carbon|null $created_at
@@ -35,10 +37,12 @@ class ArtworkImportRun extends Model
         'file_name',
         'path',
         'disk',
+        'storage_directory',
         'delete_missing',
         'status',
         'result',
         'error',
+        'media_summary',
         'started_at',
         'finished_at',
     ];
@@ -49,6 +53,7 @@ class ArtworkImportRun extends Model
             'status' => ArtworkImportRunStatus::class,
             'delete_missing' => 'boolean',
             'result' => 'array',
+            'media_summary' => 'array',
             'started_at' => 'datetime',
             'finished_at' => 'datetime',
         ];

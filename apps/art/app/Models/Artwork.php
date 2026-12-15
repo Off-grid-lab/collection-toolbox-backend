@@ -14,6 +14,7 @@ use Laravel\Scout\Searchable;
 use Metafori\Art\Data\Measurement;
 use Metafori\Art\Database\Factories\ArtworkFactory;
 use Metafori\Art\Enums\AcquisitionMethod;
+use Metafori\Art\Enums\ArtworkMediaImportStatus;
 use Metafori\Art\Enums\Medium;
 use Metafori\Art\Enums\ObjectType;
 use Metafori\Art\Enums\Technique;
@@ -21,6 +22,7 @@ use Metafori\Art\Enums\WorkType;
 use Metafori\Art\Models\Pivots\ArtworkCollection;
 use Metafori\Core\Data\FuzzyDate;
 use Metafori\Core\Traits\HasFuzzyDates;
+use Spatie\Image\Enums\Fit;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media as SpatieMedia;
@@ -49,6 +51,8 @@ use Spatie\Translatable\HasTranslations;
  * @property \Illuminate\Support\Collection<int, Measurement>|null $measurements
  * @property string|null $measurement_note
  * @property int|null $artwork_import_id
+ * @property ArtworkMediaImportStatus|null $media_import_status
+ * @property string|null $media_import_error
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read ArtworkImport|null $artworkImport
@@ -120,6 +124,7 @@ class Artwork extends Model implements HasMedia
             'acquisition_method' => AcquisitionMethod::class,
             'acquisition_date' => FuzzyDate::class,
             'measurements' => AsCollection::of(Measurement::class),
+            'media_import_status' => ArtworkMediaImportStatus::class,
         ];
     }
 
@@ -158,13 +163,11 @@ class Artwork extends Model implements HasMedia
     public function registerMediaConversions(?SpatieMedia $media = null): void
     {
         $this->addMediaConversion('thumb')
-            ->width(800)
-            ->height(800)
+            ->fit(Fit::Max, 800, 800)
             ->format('webp');
 
         $this->addMediaConversion('web')
-            ->width(2048)
-            ->height(2048)
+            ->fit(Fit::Max, 2048, 2048)
             ->format('webp');
     }
 

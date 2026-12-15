@@ -4,10 +4,12 @@ namespace Metafori\Art\Tests\Feature\Lidice;
 
 use Illuminate\Contracts\Queue\Job;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
@@ -20,11 +22,15 @@ use Metafori\Art\Enums\Technique;
 use Metafori\Art\Enums\WorkType;
 use Metafori\Art\Exceptions\UnreadableImportSource;
 use Metafori\Art\Jobs\ProcessArtworkImportRunJob;
+use Metafori\Art\Lidice\Jobs\ImportArtworkMediaJob;
+use Metafori\Art\Lidice\Jobs\SyncArtworkMediaJob;
 use Metafori\Art\Lidice\Services\ArtworkCsvSynchronizer;
+use Metafori\Art\Lidice\Services\ArtworkMediaSynchronizer;
 use Metafori\Art\Models\Artwork;
 use Metafori\Art\Models\ArtworkAuthor;
 use Metafori\Art\Models\ArtworkImport;
 use Metafori\Art\Models\Collection;
+use Metafori\Art\Services\ArtworkMediaWriter;
 use Metafori\Art\Support\TranslatableMessage;
 use Metafori\Core\Enums\DatePrecision;
 use Metafori\Core\Models\Person;
@@ -32,6 +38,7 @@ use Mockery\Expectation;
 use RuntimeException;
 
 use function Pest\Laravel\mock;
+use function Pest\Laravel\partialMock;
 
 uses(RefreshDatabase::class);
 
@@ -583,6 +590,100 @@ test('rejects duplicate slugs produced by different inventory numbers in the sam
     expect($result)->toMatchArray(['created' => 1, 'failed' => 1])
         ->and(Artwork::query()->count())->toBe(1)
         ->and($import->latestRun->fresh()->errors->first()->row)->toBe(3);
+});
+
+test('CSV import does not scan media synchronously and ProcessArtworkImportRunJob dispatches ImportArtworkMediaJob', function (): void {
+    Queue::fake();
+    $import = createArtworkImport([
+        artworkCsvRow(['inventární číslo' => 'F-001']),
+        artworkCsvRow(['inventární číslo' => 'F-002']),
+    ]);
+    $import->update(['storage_directory' => 'lidice']);
+    $run = $import->latestRun;
+    $run->update(['storage_directory' => 'lidice']);
+
+    $media = partialMock(ArtworkMediaSynchronizer::class);
+    $expectation = $media->shouldReceive('buildFileIndex');
+    if ($expectation instanceof Expectation) {
+        $expectation->never();
+    }
+
+    (new ProcessArtworkImportRunJob($run))->handle(app(ArtworkCsvSynchronizer::class));
+
+    expect($run->fresh()->status)->toBe(ArtworkImportRunStatus::Completed)
+        ->and(Artwork::query()->count())->toBe(2);
+
+    Queue::assertPushed(ImportArtworkMediaJob::class, function (ImportArtworkMediaJob $job) use ($import): bool {
+        return $job->importId === $import->id && $job->directory === 'lidice';
+    });
+});
+
+test('ProcessArtworkImportRunJob does not dispatch ImportArtworkMediaJob when no rows succeed', function (): void {
+    Queue::fake();
+    $import = createArtworkImport([
+        artworkCsvRow(['inventární číslo' => '']),
+    ]);
+    $run = $import->latestRun;
+
+    (new ProcessArtworkImportRunJob($run))->handle(app(ArtworkCsvSynchronizer::class));
+
+    expect($run->fresh()->status)->toBe(ArtworkImportRunStatus::Failed);
+    Queue::assertNotPushed(ImportArtworkMediaJob::class);
+});
+
+test('CSV import dispatches async media sync that selects one child image and uses the media-library conversion disk', function (): void {
+    Queue::fake();
+    Storage::fake('media-inbox');
+    Storage::fake('public');
+    config()->set('filesystems.disks.conversions', ['driver' => 'local']);
+    Storage::fake('conversions');
+    config()->set('art.media_inbox_disk', 'media-inbox');
+    config()->set('media-library.disk_name', 'public');
+    config()->set('media-library.conversions_disk_name', 'conversions');
+    $image = UploadedFile::fake()->image('image.jpg');
+    Storage::disk('media-inbox')->put('JI0046-1.jpg', \file_get_contents($image->getRealPath()));
+    Storage::disk('media-inbox')->put('JI0046_1.png', \file_get_contents($image->getRealPath()));
+    $import = createArtworkImport([
+        artworkCsvRow(['inventární číslo' => 'JI0046']),
+        artworkCsvRow(['inventární číslo' => 'JI0046/1']),
+    ]);
+
+    (new ProcessArtworkImportRunJob($import->latestRun))->handle(app(ArtworkCsvSynchronizer::class));
+
+    expect($import->latestRun->fresh()->status)->toBe(ArtworkImportRunStatus::Completed);
+    $parent = Artwork::query()->where('slug', 'CZE:LM.JI0046')->firstOrFail();
+    $child = Artwork::query()->where('slug', 'CZE:LM.JI0046-1')->firstOrFail();
+    expect($parent->media()->count())->toBe(0)
+        ->and($child->media()->count())->toBe(0);
+
+    Queue::assertPushed(ImportArtworkMediaJob::class, 1);
+
+    (new ImportArtworkMediaJob($import->id))->handle(app(ArtworkMediaSynchronizer::class));
+
+    $dispatchedJob = null;
+    Queue::assertPushed(SyncArtworkMediaJob::class, 1);
+    Queue::assertPushed(SyncArtworkMediaJob::class, function (SyncArtworkMediaJob $job) use ($child, &$dispatchedJob): bool {
+        $dispatchedJob = $job;
+
+        return $job->artworkId === $child->id;
+    });
+
+    expect($dispatchedJob)->toBeInstanceOf(SyncArtworkMediaJob::class);
+    $dispatchedJob->handle(app(ArtworkMediaWriter::class));
+
+    $media = $child->media()->firstOrFail();
+
+    expect($parent->media()->count())->toBe(0)
+        ->and($child->media()->count())->toBe(1)
+        ->and($media->disk)->toBe('public')
+        ->and($media->file_name)->toBe('JI0046-1.tif')
+        ->and($media->getCustomProperty('original_filename'))->toBe('JI0046-1.jpg')
+        ->and($media->getCustomProperty('source_disk'))->toBe('media-inbox')
+        ->and($media->getCustomProperty('source_path'))->toBe('JI0046-1.jpg')
+        ->and($media->conversions_disk)->toBe('conversions')
+        ->and(Storage::disk('public')->exists($media->getPathRelativeToRoot()))->toBeTrue()
+        ->and($media->getCustomProperty('source_size'))->toBe(Storage::disk('media-inbox')->size('JI0046-1.jpg'))
+        ->and($media->getCustomProperty('source_last_modified'))->toBe(Storage::disk('media-inbox')->lastModified('JI0046-1.jpg'));
 });
 
 test('a queued import job waits for another run of the same import without failing', function (): void {

@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Metafori\Art\Filament\Resources\Artworks\Pages\CreateArtwork;
 use Metafori\Art\Filament\Resources\Artworks\Pages\EditArtwork;
 use Metafori\Art\Filament\Resources\Artworks\Pages\ListArtworks;
+use Metafori\Art\Filament\Resources\Artworks\RelationManagers\MediaRelationManager;
 use Metafori\Art\Filament\Resources\Artworks\Schemas\ArtworkForm;
 use Metafori\Art\Filament\Resources\Artworks\Tables\ArtworksTable;
 use Metafori\Art\Models\Artwork;
@@ -52,6 +53,13 @@ class ArtworkResource extends Resource
     public static function table(Table $table): Table
     {
         return ArtworksTable::configure($table);
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            'media' => MediaRelationManager::class,
+        ];
     }
 
     public static function getPages(): array

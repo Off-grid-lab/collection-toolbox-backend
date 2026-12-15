@@ -81,9 +81,10 @@ class RunsRelationManager extends RelationManager
                 ViewAction::make()
                     ->schema([
                         Section::make(__('art::ui.sections.synchronization'))
-                            ->columns(2)
+                            ->columns(3)
                             ->schema([
                                 TextEntry::make('file_name')->label(__('art::ui.fields.file_name')),
+                                TextEntry::make('storage_directory')->label(__('art::ui.fields.storage_directory'))->placeholder('/'),
                                 IconEntry::make('delete_missing')->label(__('art::ui.fields.delete_missing'))->boolean(),
                             ]),
                         Section::make(__('art::ui.fields.status'))

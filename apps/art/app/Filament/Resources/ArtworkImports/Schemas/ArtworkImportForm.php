@@ -5,6 +5,7 @@ namespace Metafori\Art\Filament\Resources\ArtworkImports\Schemas;
 use Closure;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Section;
@@ -76,6 +77,7 @@ class ArtworkImportForm
 
         $settings = [
             'file_name' => $fileName,
+            'storage_directory' => \array_key_exists('storage_directory', $data) ? $data['storage_directory'] : $record->storage_directory,
             'delete_missing' => \array_key_exists('delete_missing', $data) ? (bool) $data['delete_missing'] : (bool) $record->delete_missing,
         ];
 
@@ -88,6 +90,7 @@ class ArtworkImportForm
                     originalFileName: $fileName,
                     deleteMissing: $settings['delete_missing'],
                     import: $record,
+                    storageDirectory: $settings['storage_directory'],
                 );
 
                 ProcessArtworkImportRunJob::dispatch($run)->afterCommit();
@@ -173,6 +176,12 @@ class ArtworkImportForm
                     ]),
                 Section::make(__('art::ui.sections.synchronization'))
                     ->schema([
+                        Select::make('storage_directory')
+                            ->label(__('art::ui.fields.storage_directory'))
+                            ->helperText(__('art::ui.helpers.storage_directory'))
+                            ->options(fn (): array => ArtworkImport::getStorageDirectoryOptions())
+                            ->searchable()
+                            ->nullable(),
                         Toggle::make('delete_missing')
                             ->label(__('art::ui.fields.delete_missing'))
                             ->helperText(__('art::ui.helpers.delete_missing'))

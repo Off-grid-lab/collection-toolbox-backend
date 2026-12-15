@@ -47,17 +47,40 @@ return [
             'report' => false,
         ],
 
+        'media-inbox' => [
+            'driver' => 'local',
+            'root' => env('MEDIA_INBOX_PATH', storage_path('app/media-inbox')),
+            'throw' => false,
+            'report' => false,
+        ],
+
+        'image-server' => [
+            'driver' => 'local',
+            'root' => env('IMAGE_SERVER_PATH', storage_path('app/image-server')),
+            'throw' => false,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),
             'secret' => env('AWS_SECRET_ACCESS_KEY'),
-            'region' => env('AWS_DEFAULT_REGION'),
+            'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
             'bucket' => env('AWS_BUCKET'),
             'url' => env('AWS_URL'),
-            'endpoint' => env('AWS_ENDPOINT'),
-            'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
-            'throw' => false,
+            'endpoint' => env('AWS_ENDPOINT_URL', env('AWS_ENDPOINT')),
+            'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', true),
+            'throw' => true,
             'report' => false,
+            'options' => [
+                'MultipartUploadThreshold' => 536870912,
+                'checksum' => false,
+            ],
+            'http' => [
+                'headers' => [
+                    'Expect' => '',
+                ],
+            ],
         ],
 
     ],

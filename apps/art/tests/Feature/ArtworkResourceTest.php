@@ -3,14 +3,18 @@
 use Filament\Actions\DeleteAction;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Metafori\Art\Enums\MeasurementType;
 use Metafori\Art\Enums\MeasurementUnit;
 use Metafori\Art\Filament\Resources\Artworks\Pages\CreateArtwork;
 use Metafori\Art\Filament\Resources\Artworks\Pages\EditArtwork;
 use Metafori\Art\Filament\Resources\Artworks\Pages\ListArtworks;
+use Metafori\Art\Filament\Resources\Artworks\RelationManagers\MediaRelationManager;
 use Metafori\Art\Models\Artwork;
 use Metafori\Art\Models\Collection;
+use Metafori\Art\Models\Media;
 use Metafori\Core\Data\FuzzyDate;
 use Metafori\Core\Enums\DatePrecision;
 use Metafori\Core\Enums\Role as RoleEnum;
@@ -68,6 +72,141 @@ test('administrator can delete an artwork from list page table action', function
         ->assertHasNoErrors();
 
     expect(Artwork::find($artwork->id))->toBeNull();
+});
+
+test('administrator can view media tab in edit artwork page', function () {
+    $artwork = Artwork::factory()->create();
+    $media = $artwork->addMedia(UploadedFile::fake()->image('painting.jpg'))->toMediaCollection('images');
+
+    Livewire::test(MediaRelationManager::class, [
+        'ownerRecord' => $artwork,
+        'pageClass' => EditArtwork::class,
+    ])
+        ->assertCanSeeTableRecords([$media]);
+});
+
+test('administrator can edit media from media relation manager', function () {
+    $artwork = Artwork::factory()->create();
+    $media = $artwork->addMedia(UploadedFile::fake()->image('test.jpg'))->toMediaCollection('images');
+
+    Livewire::test(MediaRelationManager::class, [
+        'ownerRecord' => $artwork,
+        'pageClass' => EditArtwork::class,
+    ])
+        ->callAction(TestAction::make('edit')->table($media), [
+            'name' => 'New Artwork Title',
+        ])
+        ->assertHasNoErrors();
+
+    expect($media->refresh()->name)->toBe('New Artwork Title');
+});
+
+test('administrator can delete media from media relation manager', function () {
+    $artwork = Artwork::factory()->create();
+    $media = $artwork->addMedia(UploadedFile::fake()->image('test.jpg'))->toMediaCollection('images');
+
+    Livewire::test(MediaRelationManager::class, [
+        'ownerRecord' => $artwork,
+        'pageClass' => EditArtwork::class,
+    ])
+        ->callAction(TestAction::make('delete')->table($media));
+
+    expect(Media::find($media->id))->toBeNull();
+});
+
+test('administrator can bulk delete media from media relation manager', function () {
+    $artwork = Artwork::factory()->create();
+    $media1 = $artwork->addMedia(UploadedFile::fake()->image('test1.jpg'))->toMediaCollection('images');
+    $media2 = $artwork->addMedia(UploadedFile::fake()->image('test2.jpg'))->toMediaCollection('images');
+
+    Livewire::test(MediaRelationManager::class, [
+        'ownerRecord' => $artwork,
+        'pageClass' => EditArtwork::class,
+    ])
+        ->selectTableRecords([$media1, $media2])
+        ->callAction(TestAction::make('delete')->table()->bulk());
+
+    expect(Media::find($media1->id))->toBeNull()
+        ->and(Media::find($media2->id))->toBeNull();
+});
+
+test('administrator can upload media from media relation manager', function () {
+    $artwork = Artwork::factory()->create();
+
+    Livewire::test(MediaRelationManager::class, [
+        'ownerRecord' => $artwork,
+        'pageClass' => EditArtwork::class,
+    ])
+        ->callAction(TestAction::make('upload_media')->table(), [
+            'files' => [
+                UploadedFile::fake()->image('artwork-sample.jpg'),
+            ],
+        ])
+        ->assertHasNoActionErrors();
+
+    expect($artwork->fresh()->media()->count())->toBe(1)
+        ->and($artwork->fresh()->media()->first()->file_name)->toBe('artwork-sample.tif')
+        ->and($artwork->fresh()->media()->first()->getCustomProperty('original_filename'))->toBe('artwork-sample.jpg');
+});
+
+test('administrator can upload jp2 media from media relation manager even with generic mime type', function () {
+    $artwork = Artwork::factory()->create();
+
+    Livewire::test(MediaRelationManager::class, [
+        'ownerRecord' => $artwork,
+        'pageClass' => EditArtwork::class,
+    ])
+        ->callAction(TestAction::make('upload_media')->table(), [
+            'files' => [
+                UploadedFile::fake()->create('archival-scan.jp2', 100, 'application/octet-stream'),
+            ],
+        ])
+        ->assertHasNoActionErrors();
+
+    expect($artwork->fresh()->media()->count())->toBe(1)
+        ->and($artwork->fresh()->media()->first()->file_name)->toBe('archival-scan.jp2');
+});
+
+test('unconverted jp2 media does not attempt to display preview in admin', function () {
+    $artwork = Artwork::factory()->create();
+    $media = Media::findOrFail(
+        $artwork->addMedia(UploadedFile::fake()->create('artwork.jp2', 100, 'image/jp2'))->toMediaCollection('images')->id
+    );
+
+    expect($media->isJp2())->toBeTrue()
+        ->and($media->getAdminThumbUrl())->toBeNull()
+        ->and($media->getAdminWebUrl())->toBeNull();
+});
+
+test('browser-supported media displays preview in admin', function () {
+    $artwork = Artwork::factory()->create();
+    $media = Media::findOrFail(
+        $artwork->addMedia(UploadedFile::fake()->image('artwork.jpg'))->toMediaCollection('images')->id
+    );
+
+    expect($media->isJp2())->toBeFalse()
+        ->and($media->getAdminThumbUrl())->not->toBeNull()
+        ->and($media->getAdminWebUrl())->not->toBeNull();
+});
+
+test('admin preview urls use temporary urls when conversions disk supports them', function () {
+    Storage::fake('s3');
+    Storage::disk('s3')->buildTemporaryUrlsUsing(
+        fn (string $path): string => 'https://private-bucket.test/signed/'.\ltrim($path, '/')
+    );
+
+    config()->set('media-library.conversions_disk_name', 's3');
+
+    $artwork = Artwork::factory()->create();
+    $media = Media::findOrFail(
+        $artwork->addMedia(UploadedFile::fake()->create('artwork.jp2', 100, 'image/jp2'))->toMediaCollection('images')->id
+    );
+
+    $media->markAsConversionGenerated('thumb');
+    $media->markAsConversionGenerated('web');
+
+    expect($media->getAdminThumbUrl())->toStartWith('https://private-bucket.test/signed/')
+        ->and($media->getAdminWebUrl())->toStartWith('https://private-bucket.test/signed/');
 });
 
 test('administrator can create an artwork with slug', function () {

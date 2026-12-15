@@ -27,7 +27,8 @@ RUN --mount=type=cache,id=apt,sharing=locked,target=/var/cache/apt \
     apt-get update && apt-get install -y --no-install-recommends \
         git \
         ghostscript \
-        imagemagick
+        imagemagick \
+        libopenjp2-tools
 
 RUN --mount=type=cache,id=php-ext,target=/tmp/docker-php-extension-installer \
     install-php-extensions \

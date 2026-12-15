@@ -13,6 +13,9 @@ use Metafori\Art\Filament\Resources\ArtworkImports\Pages\ViewArtworkImport;
 use Metafori\Art\Filament\Resources\ArtworkImports\RelationManagers\ArtworksRelationManager;
 use Metafori\Art\Filament\Resources\ArtworkImports\RelationManagers\RunsRelationManager;
 use Metafori\Art\Filament\Resources\Artworks\ArtworkResource;
+use Metafori\Art\Filament\Resources\Artworks\Pages\EditArtwork;
+use Metafori\Art\Filament\Resources\Artworks\RelationManagers\MediaRelationManager;
+use Metafori\Art\Models\Artwork;
 use Metafori\Art\Models\ArtworkImport;
 
 dataset('locales', ['cs', 'sk', 'en']);
@@ -103,6 +106,19 @@ test('artworks relation manager title is translated for all locales', function (
     ['cs', 'Díla'],
     ['sk', 'Diela'],
     ['en', 'Artworks'],
+]);
+
+test('media relation manager title is translated for all locales', function (string $locale, string $expectedTitle) {
+    App::setLocale($locale);
+
+    $artwork = new Artwork;
+    $title = MediaRelationManager::getTitle($artwork, EditArtwork::class);
+
+    expect($title)->toBe($expectedTitle);
+})->with([
+    ['cs', 'Média'],
+    ['sk', 'Médiá'],
+    ['en', 'Media'],
 ]);
 
 test('translation keys have full parity across cs, sk, and en files', function () {

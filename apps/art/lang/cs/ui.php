@@ -22,6 +22,9 @@ return [
         'artworks' => [
             'title' => 'Díla',
         ],
+        'media' => [
+            'title' => 'Média',
+        ],
     ],
     'sections' => [
         'basic_information' => 'Základní informace',
@@ -37,12 +40,14 @@ return [
         'import' => 'Import',
         'summary' => 'Výsledek importu',
         'latest_run_summary' => 'Výsledek posledního importu',
+        'latest_run' => 'Poslední běh',
         'errors' => 'Chyby importu',
         'latest_run_errors' => 'Chyby posledního importu',
     ],
     'fields' => [
         'id' => 'ID',
         'image' => 'Obrázek',
+        'preview' => 'Náhled',
         'row_number' => 'Řádek',
         'identifier' => 'Identifikátor',
         'slug' => 'Slug',
@@ -86,6 +91,10 @@ return [
         'created' => 'Vytvořeno',
         'updated' => 'Aktualizováno',
         'deleted' => 'Smazáno',
+        'media' => 'Média',
+        'media_import_status' => 'Import obrázku',
+        'size' => 'Velikost',
+        'storage_directory' => 'Složka v úložišti',
         'runs' => 'Běhy importu',
         'started_at' => 'Spuštěno',
         'finished_at' => 'Dokončeno',
@@ -96,26 +105,32 @@ return [
             'label' => 'Zadání ručního popisku zakáže výběr osoby.',
         ],
         'delete_missing' => 'Při importu budou smazána díla dříve synchronizovaná tímto importem, která v tomto souboru chybí.',
+        'storage_directory' => 'Vyberte podsložku v úložišti médií, která se má asociovat s tímto během importu.',
     ],
     'placeholders' => [
         'unpublished' => 'Nepublikováno',
     ],
+    'options' => [
+        'root_storage_directory' => '/ (Kořenová složka)',
+    ],
     'actions' => [
         'upload' => 'Nahrát',
         'run_now' => 'Spustit nyní',
+        'upload_media' => 'Nahrát média',
     ],
     'notifications' => [
         'run_queued' => 'Běh importu byl zařazen do fronty',
         'run_queued_body' => 'Běh importu se nyní zpracovává na pozadí.',
+        'media_uploaded' => 'Média byla úspěšně nahrána',
     ],
     'wizard' => [
         'step1_title' => 'Nahrání CSV',
         'step1_description' => 'Nahrajte soubor CSV pro detekci nebo přiřazení importu',
         'step2_title' => 'Nastavení synchronizace',
-        'step2_description' => 'Nastavte možnosti synchronizace',
+        'step2_description' => 'Nastavte adresář úložiště a mazání chybějících',
         'updating_existing' => 'Tento soubor odpovídá existujícímu importu (:filename). Spuštěním se aktualizují existující díla.',
         'creating_new' => 'Tento soubor (:filename) zatím neexistuje. Bude vytvořen nový import.',
-        'settings_prefilled' => 'Uložená nastavení byla načtena z existujícího importu. Můžete je upravit v dalším kroku.',
+        'settings_prefilled' => 'Uložená nastavení (adresář, mazání) byla načtena z existujícího importu. Můžete je upravit v dalším kroku.',
         'settings_new' => 'Byla nastavena výchozí nastavení. Můžete je upravit v dalším kroku.',
     ],
     'validation' => [

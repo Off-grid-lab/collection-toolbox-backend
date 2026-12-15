@@ -2,6 +2,7 @@
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Metafori\Art\Data\Measurement;
 use Metafori\Art\Enums\AcquisitionMethod;
@@ -134,22 +135,60 @@ it('returns localized attributes based on Accept-Language header', function () {
         ->assertJsonPath('data.attributes.acquisition_method', ['value' => 'donation', 'label' => 'dar']);
 });
 
-it('includes attached media in response', function () {
+it('includes attached media in response with conversion dimensions', function () {
     Storage::fake('local');
+    config()->set('media-library.queue_conversions_by_default', false);
 
     $artwork = Artwork::factory()->create([
         'slug' => 'artwork-with-image',
     ]);
 
-    $file = UploadedFile::fake()->image('painting.jpg', 1000, 1000);
-    $artwork->addMedia($file)->toMediaCollection('images', 'local');
+    $file = UploadedFile::fake()->image('painting.jpg', 1200, 800);
+    $media = $artwork->addMedia($file)->toMediaCollection('images', 'local');
+
+    expect($media->fresh()->getCustomProperty('conversions.thumb.width'))->toBe(800)
+        ->and($media->fresh()->getCustomProperty('conversions.thumb.height'))->toBe(533);
 
     $response = getJson(route('artworks.show', ['artwork' => 'artwork-with-image', 'include' => 'media']));
 
     $response->assertOk()
         ->assertJsonCount(1, 'data.relationships.media.data')
         ->assertJsonPath('included.0.type', 'media')
-        ->assertJsonPath('included.0.attributes.file_name', 'painting.jpg');
+        ->assertJsonPath('included.0.attributes.file_name', 'painting.jpg')
+        ->assertJsonPath('included.0.attributes.conversions.thumb.width', 800)
+        ->assertJsonPath('included.0.attributes.conversions.thumb.height', 533)
+        ->assertJsonPath('included.0.attributes.conversions.thumb.url', fn (string $url) => $url !== '');
+});
+
+it('falls back to regular URLs when media disk does not support temporary URLs', function () {
+    $tempRoot = \sys_get_temp_dir().'/art-public-media-test-'.\uniqid('', true);
+    \mkdir($tempRoot, 0777, true);
+
+    Storage::set('public', Storage::build([
+        'driver' => 'local',
+        'root' => $tempRoot,
+        'url' => 'http://localhost/storage',
+        'visibility' => 'public',
+    ]));
+
+    try {
+        $artwork = Artwork::factory()->create([
+            'slug' => 'artwork-with-public-image',
+        ]);
+
+        $file = UploadedFile::fake()->image('public-painting.jpg', 1000, 1000);
+        $artwork->addMedia($file)->toMediaCollection('images', 'public');
+
+        $response = getJson(route('artworks.show', ['artwork' => 'artwork-with-public-image', 'include' => 'media']));
+
+        $response->assertOk()
+            ->assertJsonCount(1, 'data.relationships.media.data')
+            ->assertJsonPath('included.0.type', 'media')
+            ->assertJsonPath('included.0.attributes.file_name', 'public-painting.jpg')
+            ->assertJsonPath('included.0.attributes.url', fn (string $url) => \str_ends_with($url, '/public-painting.jpg'));
+    } finally {
+        File::deleteDirectory($tempRoot);
+    }
 });
 
 it('returns localized measurement_note based on Accept-Language header', function () {

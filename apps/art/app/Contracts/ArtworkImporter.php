@@ -16,6 +16,7 @@ interface ArtworkImporter
         ?string $disk = null,
         ?bool $deleteMissing = null,
         ?ArtworkImport $import = null,
+        ?string $storageDirectory = null,
     ): ArtworkImportRun;
 
     /** @return array{rows: int, created: int, updated: int, deleted: int, failed: int} */

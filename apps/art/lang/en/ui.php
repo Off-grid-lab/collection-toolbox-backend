@@ -22,6 +22,9 @@ return [
         'artworks' => [
             'title' => 'Artworks',
         ],
+        'media' => [
+            'title' => 'Media',
+        ],
     ],
     'sections' => [
         'basic_information' => 'Basic Information',
@@ -37,12 +40,14 @@ return [
         'import' => 'Import',
         'summary' => 'Import result',
         'latest_run_summary' => 'Latest import result',
+        'latest_run' => 'Latest run',
         'errors' => 'Import errors',
         'latest_run_errors' => 'Latest import errors',
     ],
     'fields' => [
         'id' => 'ID',
         'image' => 'Image',
+        'preview' => 'Preview',
         'row_number' => 'Row',
         'identifier' => 'Identifier',
         'slug' => 'Slug',
@@ -86,6 +91,10 @@ return [
         'created' => 'Created',
         'updated' => 'Updated',
         'deleted' => 'Deleted',
+        'media' => 'Media',
+        'media_import_status' => 'Image import',
+        'size' => 'Size',
+        'storage_directory' => 'Storage directory',
         'runs' => 'Runs',
         'started_at' => 'Started at',
         'finished_at' => 'Finished at',
@@ -96,26 +105,32 @@ return [
             'label' => 'Entering a manual label will disable the person selection.',
         ],
         'delete_missing' => 'During import, delete artworks previously synchronized with this import that are absent from this file.',
+        'storage_directory' => 'Select a subdirectory within the media storage to associate with this import run.',
     ],
     'placeholders' => [
         'unpublished' => 'Unpublished',
     ],
+    'options' => [
+        'root_storage_directory' => '/ (Root directory)',
+    ],
     'actions' => [
         'upload' => 'Upload',
         'run_now' => 'Run now',
+        'upload_media' => 'Upload media',
     ],
     'notifications' => [
         'run_queued' => 'Import run queued',
         'run_queued_body' => 'The import run is processing in the background.',
+        'media_uploaded' => 'Media uploaded successfully',
     ],
     'wizard' => [
         'step1_title' => 'CSV Upload',
         'step1_description' => 'Upload CSV file to detect or match import',
         'step2_title' => 'Synchronization Settings',
-        'step2_description' => 'Configure synchronization options',
+        'step2_description' => 'Configure storage directory and delete missing',
         'updating_existing' => 'This file matches an existing import (:filename). Running it will update previous artworks.',
         'creating_new' => 'This file (:filename) does not exist yet. A new import will be created.',
-        'settings_prefilled' => 'Saved settings have been loaded from the existing import. You can customize them in the next step.',
+        'settings_prefilled' => 'Saved settings (storage directory, delete missing) have been loaded from the existing import. You can customize them in the next step.',
         'settings_new' => 'Default settings have been applied. You can customize them in the next step.',
     ],
     'validation' => [

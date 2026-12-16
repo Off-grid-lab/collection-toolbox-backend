@@ -24,7 +24,9 @@ use function Pest\Laravel\withHeader;
 
 uses(RefreshDatabase::class);
 
-it('retrieves artwork detail by slug with included relations', function () {
+it('retrieves artwork detail by slug with inline authors, thumbnail, and included collections with images', function () {
+    Storage::fake('local');
+
     $artwork = Artwork::factory()->create([
         'slug' => 'starry-night',
         'identifier' => 'ART-001',
@@ -43,6 +45,9 @@ it('retrieves artwork detail by slug with included relations', function () {
             new Measurement(['type' => MeasurementType::Width, 'value' => 92.1, 'unit' => MeasurementUnit::Cm]),
         ],
     ]);
+
+    $artwork->addMedia(UploadedFile::fake()->image('starry-night.jpg', 800, 600))
+        ->toMediaCollection('images', 'local');
 
     $authorPerson = Person::factory()->create([
         'given_name' => 'Vincent',
@@ -64,7 +69,7 @@ it('retrieves artwork detail by slug with included relations', function () {
     $artwork->collections()->attach([$collection->id, $unpublishedCollection->id]);
 
     $response = withHeader('Accept-Language', 'en')
-        ->getJson(route('artworks.show', ['artwork' => 'starry-night', 'include' => 'authors.person,collections']));
+        ->getJson(route('artworks.show', ['artwork' => 'starry-night', 'include' => 'collections']));
 
     $response->assertOk()
         ->assertHeader('Content-Type', 'application/vnd.api+json')
@@ -96,16 +101,19 @@ it('retrieves artwork detail by slug with included relations', function () {
         ->assertJsonPath('data.attributes.measurements.1.type', ['value' => MeasurementType::Width->value, 'label' => 'width'])
         ->assertJsonPath('data.attributes.measurements.1.value', 92.1)
         ->assertJsonPath('data.attributes.measurements.1.unit', ['value' => MeasurementUnit::Cm->value, 'label' => 'cm'])
-        ->assertJsonCount(1, 'data.relationships.authors.data')
+        ->assertJsonPath('data.attributes.thumbnail.file_name', 'starry-night.jpg')
+        ->assertJsonCount(1, 'data.attributes.authors')
+        ->assertJsonPath('data.attributes.authors.0.label', 'Vincent van Gogh')
+        ->assertJsonPath('data.attributes.authors.0.person.id', $authorPerson->id)
+        ->assertJsonPath('data.attributes.authors.0.person.display_name', 'van Gogh, Vincent')
+        ->assertJsonMissingPath('data.relationships.authors')
         ->assertJsonCount(1, 'data.relationships.collections.data')
-        ->assertJsonPath('included.0.type', 'artwork_authors')
-        ->assertJsonPath('included.0.attributes.label', 'Vincent van Gogh')
-        ->assertJsonPath('included.1.type', 'collections')
-        ->assertJsonPath('included.1.id', (string) $collection->id)
-        ->assertJsonPath('included.1.attributes.title', 'Post-Impressionism Masterpieces')
-        ->assertJsonPath('included.2.type', 'people')
-        ->assertJsonPath('included.2.id', (string) $authorPerson->id)
-        ->assertJsonPath('included.2.attributes.display_name', 'van Gogh, Vincent');
+        ->assertJsonCount(1, 'included')
+        ->assertJsonPath('included.0.type', 'collections')
+        ->assertJsonPath('included.0.id', (string) $collection->id)
+        ->assertJsonPath('included.0.attributes.title', 'Post-Impressionism Masterpieces')
+        ->assertJsonCount(1, 'included.0.attributes.images')
+        ->assertJsonPath('included.0.attributes.images.0.file_name', 'starry-night.jpg');
 });
 
 it('returns 404 when artwork does not exist', function () {
@@ -152,6 +160,9 @@ it('includes attached media in response with conversion dimensions', function ()
     $response = getJson(route('artworks.show', ['artwork' => 'artwork-with-image', 'include' => 'media']));
 
     $response->assertOk()
+        ->assertJsonPath('data.attributes.thumbnail.file_name', 'painting.jpg')
+        ->assertJsonPath('data.attributes.thumbnail.conversions.thumb.width', 800)
+        ->assertJsonPath('data.attributes.thumbnail.conversions.thumb.height', 533)
         ->assertJsonCount(1, 'data.relationships.media.data')
         ->assertJsonPath('included.0.type', 'media')
         ->assertJsonPath('included.0.attributes.file_name', 'painting.jpg')

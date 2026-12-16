@@ -16,7 +16,7 @@ class ArtworkRepository
     public function findOrFail(string $slug): Artwork
     {
         return Artwork::query()
-            ->with(Artwork::relations())
+            ->with(Artwork::detailRelations())
             ->where('slug', $slug)
             ->firstOrFail();
     }
@@ -56,7 +56,7 @@ class ArtworkRepository
         }
 
         $query->query(function ($eloquentQuery) {
-            $eloquentQuery->with(Artwork::relations());
+            $eloquentQuery->with(Artwork::listRelations());
         });
 
         return $query->paginate($perPage);
@@ -99,7 +99,7 @@ class ArtworkRepository
         });
 
         $scoutQuery->query(function ($eloquentQuery) {
-            $eloquentQuery->with(Artwork::relations());
+            $eloquentQuery->with(Artwork::listRelations());
         });
 
         return $scoutQuery->take($size)->get();

@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Metafori\Art\Database\Factories\CollectionFactory;
@@ -91,6 +92,17 @@ class Collection extends Model implements Stringable
         $query
             ->withMin('artworks as artworks_min_creation_date', DB::raw('COALESCE(creation_date_start, creation_date_end)'))
             ->withMax('artworks as artworks_max_creation_date', DB::raw('COALESCE(creation_date_end, creation_date_start)'));
+    }
+
+    public function scopeWithPreviewArtworks(Builder $query, int $limit = 1): void
+    {
+        $query->with([
+            'artworks' => fn (Relation $query) => $query
+                ->whereHas('media', fn ($query) => $query->where('collection_name', 'images'))
+                ->with(['media' => fn ($query) => $query->where('collection_name', 'images')->orderBy('order_column')->orderBy('id')->limit(1)])
+                ->orderBy('artwork_collection.sort_order')
+                ->limit($limit),
+        ]);
     }
 
     public function hasDatespan(): bool

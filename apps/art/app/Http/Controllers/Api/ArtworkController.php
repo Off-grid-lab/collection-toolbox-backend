@@ -2,6 +2,7 @@
 
 namespace Metafori\Art\Http\Controllers\Api;
 
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Routing\Controller;
@@ -30,6 +31,10 @@ class ArtworkController extends Controller
 
         $artworks = $this->repository->paginate($filters, $sorts, $locale, $perPage);
 
+        if ($this->includesCollections($request)) {
+            EloquentCollection::make($artworks->items())->loadMissing(Artwork::collectionRelations());
+        }
+
         return ArtworkResource::collection($artworks);
     }
 
@@ -40,6 +45,10 @@ class ArtworkController extends Controller
         $locale = app()->getLocale();
 
         $artworks = $this->repository->search($query, $size, $locale);
+
+        if ($this->includesCollections($request)) {
+            $artworks->loadMissing(Artwork::collectionRelations());
+        }
 
         return ArtworkResource::collection($artworks);
     }
@@ -57,8 +66,19 @@ class ArtworkController extends Controller
 
     public function show(Artwork $artwork): ArtworkResource
     {
-        $artwork->loadMissing(Artwork::relations());
+        $artwork->loadMissing(Artwork::detailRelations());
 
         return ArtworkResource::make($artwork);
+    }
+
+    protected function includesCollections(ArtworkIndexRequest|ArtworkSearchRequest $request): bool
+    {
+        foreach (\explode(',', (string) $request->query('include', '')) as $include) {
+            if ($include === 'collections' || \str_starts_with($include, 'collections.')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

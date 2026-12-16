@@ -16,7 +16,6 @@ class ArtworkResource extends JsonApiResource
      * @var array<string, class-string<JsonApiResource>>
      */
     public $relationships = [
-        'authors' => ArtworkAuthorResource::class,
         'collections' => CollectionResource::class,
         'media' => MediaResource::class,
     ];
@@ -43,6 +42,12 @@ class ArtworkResource extends JsonApiResource
             'acquisition_date' => $this->acquisition_date,
             'measurements' => MeasurementResource::collection($this->measurements ?? []),
             'measurement_note' => $this->measurement_note,
+            'thumbnail' => $this->whenLoaded('media', function () use ($request) {
+                $media = $this->getFirstMedia('images');
+
+                return $media ? MediaResource::make($media)->toAttributes($request) : null;
+            }),
+            'authors' => ArtworkAuthorResource::collection($this->whenLoaded('authors')),
         ];
     }
 }

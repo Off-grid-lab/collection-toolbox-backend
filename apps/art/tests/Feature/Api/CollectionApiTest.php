@@ -126,10 +126,12 @@ it('includes collection images and artwork authors and media', function () {
         ->assertSuccessful()
         ->assertJsonCount(1, 'data.0.attributes.images')
         ->assertJsonPath('data.0.attributes.images.0.file_name', 'artwork.jpg');
-    getJson(route('collections.artworks', ['collection' => $collection, 'include' => 'authors.person,media']))
+    getJson(route('collections.artworks', ['collection' => $collection, 'include' => 'media']))
         ->assertSuccessful()
-        ->assertJsonPath('included.0.attributes.label', 'Artist')
-        ->assertJsonPath('included.1.attributes.file_name', 'artwork.jpg');
+        ->assertJsonPath('data.0.attributes.authors.0.label', 'Artist')
+        ->assertJsonPath('data.0.attributes.authors.0.person', null)
+        ->assertJsonPath('data.0.attributes.thumbnail.file_name', 'artwork.jpg')
+        ->assertJsonPath('included.0.attributes.file_name', 'artwork.jpg');
 });
 
 it('limits collection images to the first image of 8 artworks for featured and 1 artwork for non-featured in collection order', function () {

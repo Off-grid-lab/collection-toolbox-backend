@@ -54,6 +54,8 @@ it('paginates artworks via opensearch index and returns JSON:API structure', fun
                         'acquisition_date',
                         'measurements',
                         'measurement_note',
+                        'thumbnail',
+                        'authors',
                     ],
                 ],
             ],
@@ -62,7 +64,7 @@ it('paginates artworks via opensearch index and returns JSON:API structure', fun
         ]);
 });
 
-it('supports including authors, collections, and media in listing', function () {
+it('returns inline authors and thumbnail and supports including collections and media in listing', function () {
     Storage::fake('local');
 
     $artwork = Artwork::factory()->create([
@@ -93,23 +95,25 @@ it('supports including authors, collections, and media in listing', function () 
 
     $response = withHeader('Accept-Language', 'en')
         ->getJson(route('artworks.index', [
-            'include' => 'authors.person,collections,media',
+            'include' => 'collections,media',
         ]));
 
     $response->assertOk()
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.id', (string) $artwork->id)
-        ->assertJsonCount(1, 'data.0.relationships.authors.data')
+        ->assertJsonPath('data.0.attributes.thumbnail.file_name', 'painting.jpg')
+        ->assertJsonCount(1, 'data.0.attributes.authors')
+        ->assertJsonPath('data.0.attributes.authors.0.label', 'Vincent van Gogh')
+        ->assertJsonPath('data.0.attributes.authors.0.person.id', $authorPerson->id)
+        ->assertJsonPath('data.0.attributes.authors.0.person.display_name', 'van Gogh, Vincent')
+        ->assertJsonMissingPath('data.0.relationships.authors')
         ->assertJsonCount(1, 'data.0.relationships.collections.data')
         ->assertJsonCount(1, 'data.0.relationships.media.data')
-        ->assertJsonPath('included.0.type', 'artwork_authors')
-        ->assertJsonPath('included.0.attributes.label', 'Vincent van Gogh')
-        ->assertJsonPath('included.1.type', 'collections')
-        ->assertJsonPath('included.1.attributes.title', 'Masterpieces')
-        ->assertJsonPath('included.2.type', 'media')
-        ->assertJsonPath('included.2.attributes.file_name', 'painting.jpg')
-        ->assertJsonPath('included.3.type', 'people')
-        ->assertJsonPath('included.3.attributes.display_name', 'van Gogh, Vincent');
+        ->assertJsonPath('included.0.type', 'collections')
+        ->assertJsonPath('included.0.attributes.title', 'Masterpieces')
+        ->assertJsonPath('included.0.attributes.images.0.file_name', 'painting.jpg')
+        ->assertJsonPath('included.1.type', 'media')
+        ->assertJsonPath('included.1.attributes.file_name', 'painting.jpg');
 });
 
 it('can filter artworks by enum properties', function (string $property, string $enumClass) {

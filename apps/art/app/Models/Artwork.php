@@ -128,12 +128,29 @@ class Artwork extends Model implements HasMedia
         ];
     }
 
-    public static function relations(): array
+    public static function listRelations(): array
     {
         return [
             'authors.person',
-            'collections' => fn ($query) => $query->published()->withCount('artworks'),
             'media',
+        ];
+    }
+
+    public static function collectionRelations(): array
+    {
+        return [
+            'collections' => fn ($query) => $query
+                ->published()
+                ->withCount('artworks')
+                ->withPreviewArtworks(1),
+        ];
+    }
+
+    public static function detailRelations(): array
+    {
+        return [
+            ...self::listRelations(),
+            ...self::collectionRelations(),
         ];
     }
 
